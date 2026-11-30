@@ -83,7 +83,7 @@ export function leagueStats(draw: DrawResult, data: LeagueData): LeagueStats {
           opp: home ? g.away : g.home,
           home,
           status: r?.status ?? "scheduled",
-          appeared: m.status === "final" && (!r?.events || r.events.appeared.includes(player.id)),
+          appeared: (r?.status ?? "scheduled") === "final" && (!r?.events || r.events.appeared.includes(player.id)),
           for: r ? (home ? r.homeScore : r.awayScore) : 0,
           against: r ? (home ? r.awayScore : r.homeScore) : 0,
           goals: 0,
