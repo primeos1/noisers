@@ -248,7 +248,8 @@ export default function MatchRecordEditor({ event, onClose }: { event: MatchDayE
               {game.goals.length === 0 && <p className="mt-1 text-xs text-mist">No goals.</p>}
               <ul className="mt-2 space-y-2">
                 {game.goals.map((goal) => {
-                  const scorerSide = game.teams[goal.ownGoal ? 1 - goal.teamIndex : goal.teamIndex].players;
+                  const scorerTeam = game.teams[goal.ownGoal ? 1 - goal.teamIndex : goal.teamIndex].players;
+                  const scorerSide = scorerTeam.includes(goal.playerId) ? scorerTeam : [...scorerTeam, goal.playerId];
                   const teammates = game.teams[goal.teamIndex].players.filter((id) => id !== goal.playerId);
                   return (
                     <li key={goal.id} className="grid grid-cols-2 gap-2 rounded-lg bg-ink-raised p-2 sm:grid-cols-[1fr_1.3fr_1.3fr_auto_auto] sm:items-center">
