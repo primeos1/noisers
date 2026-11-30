@@ -160,7 +160,7 @@ function PlayerList({ stats }: { stats: LeagueStats }) {
                   </span>
                 </span>
                 <RatingCell rating={l.rating.rating} change={l.rating.change} />
-                <span className={none ? "nl-empty-cell" : ""}>{none ? "–" : l.played}</span>
+                <span className={none ? "nl-empty-cell" : ""}>{none ? "–" : l.apps}</span>
                 <span className={none ? "nl-empty-cell" : ""}>{none ? "–" : `${l.won}-${l.drawn}-${l.lost}`}</span>
                 <span className={none ? "nl-empty-cell" : "is-strong"}>{none ? "–" : l.goals}</span>
                 <span className={none ? "nl-empty-cell" : "is-strong"}>{none ? "–" : l.assists}</span>
@@ -173,13 +173,13 @@ function PlayerList({ stats }: { stats: LeagueStats }) {
         })}
         {rows.length === 0 && <p className="nl-muted nl-pad">No one matches that.</p>}
       </div>
-      <p className="nl-muted nl-note">Rtg league rating (everyone started on 6.00; it moves after each finished game, by the same rules as the Noisers rating), P played, CS clean sheets (for defenders and keepers whose club kept one), POTN Player of the Night. Everyone in a squad counts in their club's games.</p>
+      <p className="nl-muted nl-note">Rtg league rating (everyone started on 6.00; it moves after each finished game, by the same rules as the Noisers rating), P appearances, CS clean sheets (only when that player appeared), POTN Player of the Night.</p>
     </>
   );
 }
 
 function PlayerDetail({ line }: { line: PlayerLine }) {
-  const played = line.matches.filter((m) => m.status !== "scheduled");
+  const played = line.matches.filter((m) => m.appeared);
   const next = line.matches.find((m) => m.status === "scheduled");
   return (
     <div className="nl-pdetail">

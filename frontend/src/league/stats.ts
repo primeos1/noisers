@@ -14,6 +14,7 @@ export interface MatchLine {
   opp: ClubId;
   home: boolean;
   status: "scheduled" | "live" | "final";
+  appeared: boolean;
   for: number;
   against: number;
   goals: number;
@@ -82,6 +83,7 @@ export function leagueStats(draw: DrawResult, data: LeagueData): LeagueStats {
           opp: home ? g.away : g.home,
           home,
           status: r?.status ?? "scheduled",
+          appeared: m.status === "final" && (!r?.events || r.events.appeared.includes(player.id)),
           for: r ? (home ? r.homeScore : r.awayScore) : 0,
           against: r ? (home ? r.awayScore : r.homeScore) : 0,
           goals: 0,
@@ -94,14 +96,14 @@ export function leagueStats(draw: DrawResult, data: LeagueData): LeagueStats {
           if (c.type === "red") line.reds++;
           else line.yellows++;
         }
-        if (m.status === "final" && (!r?.events || r.events.appeared.includes(player.id))) line.apps++;
+        if (m.appeared) line.apps++;
         line.matches.push(m);
         if (m.status === "final") {
           line.played++;
           if (m.for > m.against) line.won++;
           else if (m.for < m.against) line.lost++;
           else line.drawn++;
-          if (m.against === 0 && ["GK", "DEF"].includes(player.position)) line.cleanSheets++;
+          if (m.against === 0 && ["GK", "DEF"].includes(player.position) && r?.events?.appeared.includes(player.id)) line.cleanSheets++;
         }
       }
       lines.push(line);
