@@ -504,7 +504,7 @@ export default function TheVale() {
                   week={selectedEvent.week}
                   events={events}
                   lineup={lineup}
-                  playerOfWeek={potw}
+                  playerOfWeek={players.find((p) => p.id === team.playerOfWeek?.playerId)}
                   players={players}
                 />
               ) : (
