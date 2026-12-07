@@ -5,12 +5,12 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
-    /** Ose_miles fc (fnl team 2): a wildcard squad for gameweek 4 (Sunday 4), 56.2m of the 58.0m budget. */
+    /** Ose_miles fc (fnl team 2): a wildcard squad for gameweek 4 (Sunday 4), 55.7m of the 58.0m budget. */
     public function up(): void
     {
         $values = [
-            // Shubby (GK), Ose Miles (DEF), Genesis (MID), Omo Oba (MID), Yakmos (FWD), Omotunde Solomon (FWD)
-            'starters' => json_encode([50, 14, 59, 44, 46, 34]),
+            // Shubby (GK), Ose Miles (DEF), Genesis (MID), George (MID), Yakmos (FWD), Omotunde Solomon (FWD)
+            'starters' => json_encode([50, 14, 59, 58, 46, 34]),
             // King Jerry (DEF), Muyiwa Tender (DEF), Mansa Musa (FWD)
             'bench' => json_encode([13, 43, 62]),
             'captain_id' => 14,
