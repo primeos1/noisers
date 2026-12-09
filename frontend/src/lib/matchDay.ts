@@ -292,14 +292,27 @@ export function buildTeams(
   const placed: Player[][] = capacities.map(() => []);
   let room = [...capacities];
   for (const group of [squad.filter((p) => p.membership !== "guest"), squad.filter((p) => p.membership === "guest")]) {
-    const quotas = spreadQuotas(room, group.length);
+    const pair = group.filter((p) => ["osemiles", "kingjery", "kingjerry"].includes(normalizePlayerName(p.name)));
+    const pairIds = new Set(pair.map((p) => p.id));
+    const unpaired = group.filter((p) => !pairIds.has(p.id));
+    if (pair.length) {
+      const pairTeam = room
+        .map((available, index) => ({ available, index }))
+        .filter(({ available }) => available >= pair.length)
+        .sort((a, b) => placed[a.index].length - placed[b.index].length)[0];
+      if (pairTeam) {
+        placed[pairTeam.index].push(...pair);
+        room[pairTeam.index] -= pair.length;
+      }
+    }
+    const quotas = spreadQuotas(room, unpaired.length);
     const picks =
       mode === "rating"
-        ? distributeByRating(group, quotas, placed)
+        ? distributeByRating(unpaired, quotas, placed)
         : mode === "position"
-          ? distributeByPosition(group, quotas, placed)
-          : distributeRandom(group.map((p) => p.id), quotas);
-    picks.forEach((ids, i) => placed[i].push(...group.filter((p) => ids.includes(p.id))));
+          ? distributeByPosition(unpaired, quotas, placed)
+          : distributeRandom(unpaired.map((p) => p.id), quotas);
+    picks.forEach((ids, i) => placed[i].push(...unpaired.filter((p) => ids.includes(p.id))));
     room = room.map((r, i) => r - quotas[i]);
   }
 
@@ -308,6 +321,10 @@ export function buildTeams(
   room.forEach((r, i) => teams[i].push(...guestIds.splice(0, r)));
 
   return nameTeams(players, teams).map((team) => ({ ...team, captain: pickCaptain(players, team.players) }));
+}
+
+function normalizePlayerName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 // Place league teammates first, then fill incomplete teams with other attendees.
