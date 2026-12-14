@@ -32,6 +32,10 @@ class CopyToTidb extends Command
             return self::FAILURE;
         }
 
+        // Some migrations also seed rows that reference data an empty database
+        // doesn't have yet; the copy below replaces all rows, so skip FK checks.
+        DB::connection('tidb')->statement('SET foreign_key_checks = 0');
+
         $this->info("Creating schema on tidb (source: {$source})");
         $this->call('migrate', ['--database' => 'tidb', '--force' => true]);
 
