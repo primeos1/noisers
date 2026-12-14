@@ -46,6 +46,7 @@ class CopyToTidb extends Command
         Schema::connection('tidb')->disableForeignKeyConstraints();
         try {
             foreach ($tables as $table) {
+                $this->addMissingColumns($from, $to, $table);
                 $to->table($table)->truncate();
                 $batch = [];
                 foreach ($from->table($table)->cursor() as $row) {
@@ -72,5 +73,25 @@ class CopyToTidb extends Command
         }
 
         return $bad ? self::FAILURE : self::SUCCESS;
+    }
+
+    /**
+     * Columns that exist in the source but that no migration creates (added by
+     * hand in production) are added to the target as nullable so no data is lost.
+     */
+    private function addMissingColumns($from, $to, string $table): void
+    {
+        $have = array_map('strtolower', Schema::connection('tidb')->getColumnListing($table));
+        $cols = $from->select(
+            'select COLUMN_NAME as name, COLUMN_TYPE as type from information_schema.columns where table_schema = database() and table_name = ?',
+            [$table]
+        );
+        foreach ($cols as $c) {
+            if (in_array(strtolower($c->name), $have, true)) {
+                continue;
+            }
+            $to->statement("alter table `{$table}` add column `{$c->name}` {$c->type} null");
+            $this->warn("Added missing column {$table}.{$c->name} ({$c->type}) on tidb");
+        }
     }
 }
