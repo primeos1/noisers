@@ -64,6 +64,25 @@ return [
             ]) : [],
         ],
 
+        'tidb' => [
+            'driver' => 'mysql',
+            'host' => env('TIDB_HOST'),
+            'port' => env('TIDB_PORT', '4000'),
+            'database' => env('TIDB_DATABASE'),
+            'username' => env('TIDB_USERNAME'),
+            'password' => env('TIDB_PASSWORD'),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+            // TiDB Cloud only accepts TLS connections.
+            'options' => extension_loaded('pdo_mysql') ? [
+                (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA', '/etc/ssl/certs/ca-certificates.crt'),
+            ] : [],
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
@@ -180,5 +199,8 @@ return [
         ],
 
     ],
+
+    // One-off: lets `php artisan db:copy-to-tidb` run (see that command).
+    'copy_to_tidb' => (bool) env('COPY_TO_TIDB', false),
 
 ];
