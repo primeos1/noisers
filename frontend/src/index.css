@@ -4625,3 +4625,407 @@
     }
   }
 }
+
+/* ── Player Wrap ──────────────────────────────────────────────────────
+   The full-bleed year-in-review for a player: a sequence of slides on
+   the club's floodlit pitch, each one wearing their tier's metal. The
+   slide colours are set inline from the tier (see lib/wrap.ts). */
+@layer components {
+  .wrap-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-ink);
+    overflow: hidden;
+    animation: wrap-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  @keyframes wrap-in {
+    from {
+      opacity: 0;
+      transform: scale(1.04);
+    }
+  }
+
+  /* The pitch behind every slide: floodlights at the top, grass at the
+     bottom, and a slow drift of light across the turf. */
+  .wrap-pitch {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(70% 55% at 20% -8%, rgb(255 244 214 / 0.14), transparent 62%),
+      radial-gradient(55% 45% at 88% 4%, rgb(120 170 255 / 0.12), transparent 60%),
+      linear-gradient(180deg, #070b16 0%, var(--color-ink) 46%, #0c1a20 78%, #0a1a17 100%);
+    pointer-events: none;
+  }
+
+  /* The strip of turf at the foot of the slide. */
+  .wrap-turf {
+    position: absolute;
+    left: -10%;
+    right: -10%;
+    bottom: -14%;
+    height: 46%;
+    background: linear-gradient(180deg, rgb(47 158 138 / 0.13), rgb(47 158 138 / 0.02) 70%);
+    border-top: 1px solid rgb(47 158 138 / 0.2);
+    transform: perspective(700px) rotateX(58deg);
+    transform-origin: top;
+    pointer-events: none;
+  }
+
+  /* Halfway line on the turf, for depth. */
+  .wrap-turf::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgb(255 255 255 / 0.1);
+  }
+
+  /* Floodlight sweep — slow, and only while a slide is on screen. */
+  .wrap-sweep {
+    position: absolute;
+    inset: -40% -60%;
+    background: repeating-conic-gradient(
+      from 210deg at 50% 0%,
+      rgb(255 244 214 / 0.05) 0deg 5deg,
+      transparent 5deg 22deg
+    );
+    -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 55%);
+    mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 55%);
+    animation: wrap-sweep 24s linear infinite;
+    pointer-events: none;
+  }
+
+  @keyframes wrap-sweep {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  /* The tier's colour washes the whole slide from the top. */
+  .wrap-field {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: background 0.6s ease;
+  }
+
+  .wrap-slides {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .wrap-slide {
+    position: relative;
+    z-index: 1;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.25rem;
+    padding: 3.5rem 1.5rem 6rem;
+  }
+
+  @media (min-width: 768px) {
+    .wrap-slide {
+      padding: 4rem 3rem 5rem;
+    }
+  }
+
+  /* The big number that a slide is about. */
+  .wrap-figure {
+    font-family: var(--font-display);
+    font-weight: 900;
+    line-height: 0.82;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(100deg, var(--wrap-metal) 0%, var(--wrap-bright) 45%, var(--wrap-metal) 70%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: wrap-foil 6s ease-in-out infinite;
+  }
+
+  @keyframes wrap-foil {
+    0%,
+    100% {
+      background-position: 100% 0;
+    }
+    50% {
+      background-position: 0 0;
+    }
+  }
+
+  /* Metal-edged stamp for the tier name. */
+  .wrap-stamp {
+    font-family: var(--font-display);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    color: var(--wrap-bright);
+    border: 1px solid color-mix(in srgb, var(--wrap-metal) 55%, transparent);
+    background: color-mix(in srgb, var(--wrap-metal) 12%, transparent);
+    box-shadow: 0 0 34px -6px color-mix(in srgb, var(--wrap-metal) 45%, transparent);
+  }
+
+  /* The tier reveal: the stamp lands on the slide and settles. */
+  .wrap-stamp-in {
+    animation: wrap-stamp-in 0.85s cubic-bezier(0.2, 1.5, 0.35, 1) both;
+  }
+
+  @keyframes wrap-stamp-in {
+    from {
+      opacity: 0;
+      transform: scale(1.6) rotate(-8deg);
+      filter: blur(8px);
+    }
+  }
+
+  /* The player's photo, cut out and lit from the top. */
+  .wrap-face {
+    position: relative;
+    border-radius: 1.75rem;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--wrap-metal) 40%, transparent);
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.06),
+      0 30px 70px -30px rgb(0 0 0 / 0.9),
+      0 0 90px -30px color-mix(in srgb, var(--wrap-metal) 70%, transparent);
+    animation: wrap-face-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  @keyframes wrap-face-in {
+    from {
+      opacity: 0;
+      transform: translateY(26px) scale(0.94);
+    }
+  }
+
+  /* Gold dust drifting up through the reveal. */
+  .wrap-spark {
+    position: absolute;
+    bottom: -10px;
+    width: var(--s);
+    height: var(--s);
+    border-radius: 999px;
+    background: var(--wrap-bright);
+    box-shadow: 0 0 8px 2px color-mix(in srgb, var(--wrap-metal) 70%, transparent);
+    opacity: 0;
+    animation: wrap-spark 6s linear var(--d) infinite;
+  }
+
+  @keyframes wrap-spark {
+    0% {
+      transform: translate(0, 0);
+      opacity: 0;
+    }
+    15% {
+      opacity: 0.85;
+    }
+    100% {
+      transform: translate(var(--dx, 20px), -70vh);
+      opacity: 0;
+    }
+  }
+
+  /* The card foil — the same gradient the trading card wears. */
+  .wrap-foil {
+    background: linear-gradient(140deg, var(--foil-1), var(--foil-2) 35%, var(--foil-3) 60%, var(--foil-4));
+  }
+
+  /* One line of copy under a number. */
+  .wrap-line {
+    color: var(--color-paper-dim);
+    line-height: 1.55;
+    max-width: 34ch;
+  }
+
+  /* The slide's heading — sentence case, never a tracked-out label. */
+  .wrap-head {
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: 0.98;
+    letter-spacing: -0.005em;
+    color: var(--color-paper);
+  }
+
+  /* Progress: one bar per slide, filled as you go. */
+  .wrap-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    display: flex;
+    gap: 4px;
+    padding: 0 1rem;
+    z-index: 3;
+  }
+
+  .wrap-track > span {
+    flex: 1;
+    height: 3px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.16);
+    overflow: hidden;
+  }
+
+  .wrap-track > span > i {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    background: var(--wrap-metal);
+    transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* Tapping the right of the screen moves on; the left goes back. */
+  .wrap-tap {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    pointer-events: none;
+  }
+
+  .wrap-tap > button {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  /* Bottom bar: back, share, and the slide counter. */
+  .wrap-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, rgb(10 14 26 / 0.92), transparent);
+  }
+
+  .wrap-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    padding: 0.45rem 0.9rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-paper-dim);
+    background: rgb(255 255 255 / 0.06);
+    border: 1px solid rgb(255 255 255 / 0.1);
+    transition: color 0.15s, background-color 0.15s;
+  }
+
+  .wrap-chip:hover {
+    color: var(--color-paper);
+    background: rgb(255 255 255 / 0.11);
+  }
+
+  /* The ladder on the rank slide: the squad's best five. */
+  .wrap-ladder {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .wrap-rung {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+  }
+
+  .wrap-rung > b {
+    width: 1.6rem;
+    text-align: right;
+    font-family: var(--font-display);
+    font-weight: 800;
+    color: var(--color-mist);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wrap-rung[data-mine="true"] > b {
+    color: var(--wrap-bright);
+  }
+
+  /* The form run of result chips. */
+  .wrap-run {
+    display: flex;
+    gap: 0.3rem;
+    flex-wrap: wrap;
+  }
+
+  /* Badge grid on the badges slide. */
+  .wrap-badges {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  @media (min-width: 640px) {
+    .wrap-badges {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* The final slide's share button. */
+  .wrap-share {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 999px;
+    padding: 0.9rem 1.6rem;
+    font-weight: 700;
+    color: var(--wrap-ink);
+    background: linear-gradient(120deg, var(--wrap-bright), var(--wrap-metal));
+    box-shadow: 0 12px 40px -12px color-mix(in srgb, var(--wrap-metal) 70%, transparent);
+    transition: transform 0.15s;
+  }
+
+  .wrap-share:hover {
+    transform: translateY(-2px);
+  }
+
+  /* The player's shirt number, set large behind the name. */
+  .wrap-number {
+    font-family: var(--font-display);
+    font-weight: 900;
+    line-height: 0.8;
+    color: color-mix(in srgb, var(--wrap-metal) 26%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrap-stage,
+  .wrap-sweep,
+  .wrap-figure,
+  .wrap-face,
+  .wrap-spark,
+  .wrap-stamp-in {
+    animation: none !important;
+  }
+
+  .wrap-spark {
+    display: none;
+  }
+}
