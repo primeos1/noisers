@@ -388,12 +388,8 @@ export interface Wrap {
   backdrops: {
     tier: string;
     archetype: string;
-    apps: string;
     scoring: string;
-    journey: string;
-    form: string;
     rank: string;
-    discipline: string;
     badges: string;
     mate: string;
     nemesis: string;
@@ -526,12 +522,8 @@ export function buildWrap(player: Player, squad: Player[], events: MatchDayEvent
     backdrops: {
       tier: photos.stadiumFloodlights,
       archetype: photos.dribbleClose,
-      apps: photos.grassrootsPitch,
       scoring: photos.bootOnBall,
-      journey: photos.bootTexture,
-      form: photos.emptyPitchNight,
       rank: photos.stadiumCrowd,
-      discipline: photos.keeperSave,
       badges: photos.floodlitGroundskeeper,
       mate: photos.tackleChallenge,
       nemesis: photos.tackleTwo,
