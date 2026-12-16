@@ -22,6 +22,13 @@ return new class extends Migration
         ];
         $where = ['fnl_team_id' => 2, 'gameweek' => 4];
 
+        // The team belongs to a manager who signed up in the app, so on a
+        // fresh database there is nothing to patch — and the entry would
+        // fail the foreign key.
+        if (! DB::table('fnl_teams')->where('id', 2)->exists()) {
+            return;
+        }
+
         if (DB::table('fnl_entries')->where($where)->exists()) {
             DB::table('fnl_entries')->where($where)->update($values);
         } else {

@@ -23,6 +23,7 @@ class MatchDayEvent extends Model
         'groups',
         'games',
         'team_mode',
+        'player_of_week_override_id',
     ];
 
     protected function casts(): array
@@ -33,6 +34,7 @@ class MatchDayEvent extends Model
             'groups' => 'array',
             'games' => 'array',
             'version' => 'integer',
+            'player_of_week_override_id' => 'integer',
         ];
     }
 
