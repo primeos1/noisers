@@ -91,42 +91,46 @@ function PromptBody({ wrap, onOpen, onClose }: { wrap: Wrap; onOpen: () => void;
         />
       ))}
 
-      <div className="wrap-slide items-center text-center">
-        <p className="wrap-line text-sm" style={{ color: "var(--wrap-bright)" }}>
-          That is your shirt
-        </p>
+      <div className="wrap-panel" data-state="current">
+        <div className="wrap-panel-inner items-center text-center">
+          <p className="wrap-line text-sm" style={{ color: "var(--wrap-bright)" }}>
+            That is your shirt
+          </p>
 
-        <div className="wrap-face h-40 w-40 shrink-0 rounded-full sm:h-52 sm:w-52">
-          <img src={player.photo} alt="" className="h-full w-full object-cover" />
-        </div>
+          <div className="wrap-face h-40 w-40 shrink-0 rounded-full sm:h-52 sm:w-52">
+            <img src={player.photo} alt="" className="h-full w-full object-cover" />
+          </div>
 
-        <h2 className="wrap-head text-4xl sm:text-5xl">
-          {first}, you are
-          <br />
-          <span className="wrap-stamp wrap-stamp-in inline-block px-4 py-2 text-2xl sm:text-3xl">{tier.label}</span>
-        </h2>
+          <h2 className="wrap-head text-4xl sm:text-5xl">
+            {first}, you are
+          </h2>
 
-        <p className="wrap-line text-center text-base sm:text-lg">{archetype.line}</p>
+          <span className="wrap-stamp wrap-stamp-in inline-block w-fit px-4 py-2 text-2xl sm:text-3xl">{tier.label}</span>
 
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-1 text-sm text-mist">
-          <span>
-            <b className="font-display text-xl font-bold text-paper">{stats.appearances}</b> games
-          </span>
-          <span>
-            <b className="font-display text-xl font-bold text-paper">{stats.goals}</b> goals
-          </span>
-          <span>
-            <b className="font-display text-xl font-bold text-paper">{stats.assists}</b> assists
-          </span>
-        </div>
+          <p className="wrap-line text-center text-base sm:text-lg">{tier.verdict}</p>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
-          <button type="button" className="wrap-share" onClick={onOpen}>
-            Show me my wrap
-          </button>
-          <button type="button" className="wrap-chip" onClick={onClose}>
-            Later
-          </button>
+          <p className="wrap-line text-center text-base sm:text-lg">{archetype.line}</p>
+
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-1 text-sm text-mist">
+            <span>
+              <b className="font-display text-xl font-bold text-paper">{stats.appearances}</b> games
+            </span>
+            <span>
+              <b className="font-display text-xl font-bold text-paper">{stats.goals}</b> goals
+            </span>
+            <span>
+              <b className="font-display text-xl font-bold text-paper">{stats.assists}</b> assists
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
+            <button type="button" className="wrap-share" onClick={onOpen}>
+              Show me my wrap
+            </button>
+            <button type="button" className="wrap-chip" onClick={onClose}>
+              Later
+            </button>
+          </div>
         </div>
       </div>
     </div>

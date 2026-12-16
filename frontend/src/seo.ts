@@ -169,6 +169,9 @@ export function metaForPath(pathname: string): PageMeta {
   if (/^\/squad\/\d+$/.test(path)) {
     return { title: "Player profile | Noisers FC", description: "A Noisers FC player's ratings, goals, assists and match history." };
   }
+  if (/^\/wrap\/\d+$/.test(path)) {
+    return { title: "Noisers Wrap | Noisers FC", description: "A Noisers FC player's season in one scroll: their tier, their numbers and their badges." };
+  }
   return NOT_FOUND;
 }
 

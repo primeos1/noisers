@@ -4715,29 +4715,80 @@
     transition: background 0.6s ease;
   }
 
-  .wrap-slides {
+  /* The deck: every slide sits in the same place, and only the current one
+     is on screen. They slide in from the right and out to the left. */
+  .wrap-deck {
     position: relative;
     z-index: 1;
     flex: 1;
     min-height: 0;
+    overflow: hidden;
+    /* The deck itself is see-through for clicks, so the tap zones behind it
+       catch everything the content does not. */
+    pointer-events: none;
+  }
+
+  .wrap-panel {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+    padding: 3.5rem 1.5rem 6rem;
+    opacity: 0;
+    transform: translateX(0);
+    transition:
+      transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.32s ease;
+    pointer-events: none;
   }
 
-  .wrap-slide {
-    position: relative;
-    z-index: 1;
-    min-height: 100%;
+  .wrap-panel-inner {
+    width: 100%;
+    max-width: 34rem;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    gap: 1.25rem;
-    padding: 3.5rem 1.5rem 6rem;
+    gap: 1.1rem;
+  }
+
+  /* The slide to the right of the current one, waiting. */
+  .wrap-panel[data-state="future"] {
+    transform: translateX(8%);
+    opacity: 0;
+  }
+
+  /* The slide behind, already seen. */
+  .wrap-panel[data-state="past"] {
+    transform: translateX(-8%);
+    opacity: 0;
+  }
+
+  .wrap-panel[data-state="current"] {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Only the current panel's content takes clicks. */
+  .wrap-panel[data-state="current"] .wrap-panel-inner {
+    pointer-events: auto;
+  }
+
+  /* Going forwards, the incoming slide comes from the right; going back,
+     from the left. */
+  .wrap-panel[data-state="future"][data-dir="1"] {
+    transform: translateX(14%);
+  }
+
+  .wrap-panel[data-state="past"][data-dir="-1"] {
+    transform: translateX(-14%);
   }
 
   @media (min-width: 768px) {
-    .wrap-slide {
+    .wrap-panel {
       padding: 4rem 3rem 5rem;
     }
   }
@@ -4889,13 +4940,13 @@
     transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  /* Tapping the right of the screen moves on; the left goes back. */
+  /* Tapping the right of the screen moves on; the left goes back. The zones
+     sit under the slide content, so links and buttons still work. */
   .wrap-tap {
     position: absolute;
     inset: 0;
-    z-index: 2;
+    z-index: 0;
     display: flex;
-    pointer-events: none;
   }
 
   .wrap-tap > button {
@@ -4903,7 +4954,10 @@
     border: 0;
     background: transparent;
     cursor: pointer;
-    pointer-events: auto;
+  }
+
+  .wrap-tap > button:disabled {
+    cursor: default;
   }
 
   /* Bottom bar: back, share, and the slide counter. */

@@ -34,6 +34,7 @@ import AdminExecutives from "./pages/admin/AdminExecutives";
 import AdminLeague from "./pages/admin/AdminLeague";
 import PlayerProfile from "./pages/PlayerProfile";
 import Noisers from "./pages/Noisers";
+import WrapPage from "./pages/WrapPage";
 import AdminAvailability from "./pages/admin/AdminAvailability";
 import NotFound from "./pages/NotFound";
 import Privacy from "./pages/Privacy";
@@ -78,6 +79,8 @@ export default function App() {
       <Route path="/live" element={<LiveMatch />} />
       <Route path="/noisers/:storyId?" element={<Noisers />} />
       <Route path="/performance" element={<Performance />} />
+      {/* A player's Wrap, as a shared link — public, no sign-in. */}
+      <Route path="/wrap/:id" element={<WrapPage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/player-login" element={<PlayerLogin />} />
       <Route path="/join" element={<JoinSquad />} />
