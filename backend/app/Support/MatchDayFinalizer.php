@@ -509,13 +509,17 @@ class MatchDayFinalizer
      * The bad boy of the week is whoever was booked most across the week's
      * match days so far (ties going to more reds) — null when nobody was.
      *
+     * A player the club picked by hand (see the player_of_week_override_id
+     * column) takes the player of the week spot instead of the top-rated one.
+     *
      * @param  array<int, int>  $squadIds
      * @param  ?string  $exceptId  a match day of the same week to leave out
      * @return array{complete: bool, lineup: array<int, array{playerId: int, position: string, points: float, stats: array<string, int>}>, lineupPlayerIds: int[], playerOfWeek: array{playerId: int, position: string, points: float, stats: array<string, int>}|null, badBoy: array{playerId: int, yellowCards: int, redCards: int}|null, weekMatchDays: MatchDayEvent[]}|null
      */
     public static function computeTeamOfWeek(MatchDayEvent $event, array $squadIds, ?string $exceptId = null): ?array
     {
-        $days = self::weekEvents($event, $exceptId)->filter(fn ($e) => self::hasFinishedGames($e))->values();
+        $weekDays = self::weekEvents($event, $exceptId);
+        $days = $weekDays->filter(fn ($e) => self::hasFinishedGames($e))->values();
         if ($days->isEmpty()) {
             return null;
         }
@@ -527,11 +531,17 @@ class MatchDayFinalizer
         $squadStats = array_intersect_key($ranking['stats'], $ranking['players']->all());
         $badBoy = PlayerStats::roughest($squadStats);
 
+        // The club's own pick wins over the computed one, but only once the
+        // week is over — same rule as the computed pick.
+        $playerOfWeek = $complete
+            ? (self::overridePlayer($ranking, self::weekOverrideId($weekDays)) ?? self::topPlayer($ranking, self::picksPlayerOnGoals($event)))
+            : null;
+
         return [
             'complete' => $complete,
             'lineup' => $lineup,
             'lineupPlayerIds' => array_column($lineup, 'playerId'),
-            'playerOfWeek' => $complete ? self::topPlayer($ranking, self::picksPlayerOnGoals($event)) : null,
+            'playerOfWeek' => $playerOfWeek,
             'badBoy' => $badBoy === null ? null : [
                 'playerId' => $badBoy,
                 'yellowCards' => $squadStats[$badBoy]['yellowCards'],
@@ -660,6 +670,42 @@ class MatchDayFinalizer
         $id = $ids[0] ?? null;
 
         return $id === null ? null : self::pick($ranking, $id, (string) $ranking['players'][$id]->position);
+    }
+
+    /**
+     * The player the club picked by hand for this week, if any. The pick is
+     * saved on one of the week's match days (the one the club was looking at
+     * when they made it), so any of the week's match days carries it.
+     *
+     * @param  Collection<int, MatchDayEvent>  $weekDays
+     */
+    private static function weekOverrideId(Collection $weekDays): ?int
+    {
+        foreach ($weekDays as $day) {
+            if ($day->player_of_week_override_id !== null) {
+                return $day->player_of_week_override_id;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The hand-picked player of the week, in the same shape as a computed
+     * pick. Their own stats for the week come from the ranking, so the
+     * numbers shown are the ones they actually earned — they are only
+     * swapped into the player of the week spot, not the team of the week.
+     *
+     * @param  array{ranked: int[], points: array<int, float>, stats: array<int, array<string, int>>, players: Collection<int, Player>}  $ranking  as rankPlayers()
+     * @return array{playerId: int, position: string, points: float, stats: array<string, int>}|null
+     */
+    private static function overridePlayer(array $ranking, ?int $playerId): ?array
+    {
+        if ($playerId === null || ! isset($ranking['players'][$playerId])) {
+            return null;
+        }
+
+        return self::pick($ranking, $playerId, (string) $ranking['players'][$playerId]->position);
     }
 
     /**
@@ -1047,19 +1093,28 @@ class MatchDayFinalizer
         $changes += self::flopFields($event, $squadIds, $exceptId);
 
         // Player of the week — the highest-rated player across the week (most
-        // goals and assists in weeks 1 and 2).
+        // goals and assists in weeks 1 and 2), or the club's own pick.
         $potw = $team['playerOfWeek'] ?? null;
+        $overrideId = self::weekOverrideId(self::weekEvents($event, $exceptId));
+        $isOverride = $potw !== null && $overrideId !== null && $potw['playerId'] === $overrideId;
         if ($potw) {
             $s = $potw['stats'] + ['goals' => 0, 'assists' => 0, 'cleanSheets' => 0, 'appearances' => 0];
             $changes += [
                 'potw_player_id' => $potw['playerId'],
-                'potw_note' => sprintf(
-                    '%d goal%s and %d assist%s across %d game%s — %s of the week.',
-                    $s['goals'], $s['goals'] === 1 ? '' : 's',
-                    $s['assists'], $s['assists'] === 1 ? '' : 's',
-                    $s['appearances'], $s['appearances'] === 1 ? '' : 's',
-                    self::picksPlayerOnGoals($event) ? 'the most goals and assists' : 'the top rating',
-                ),
+                'potw_note' => $isOverride
+                    ? sprintf(
+                        '%d goal%s and %d assist%s across %d game%s — selected as Player of the Week.',
+                        $s['goals'], $s['goals'] === 1 ? '' : 's',
+                        $s['assists'], $s['assists'] === 1 ? '' : 's',
+                        $s['appearances'], $s['appearances'] === 1 ? '' : 's',
+                    )
+                    : sprintf(
+                        '%d goal%s and %d assist%s across %d game%s — %s of the week.',
+                        $s['goals'], $s['goals'] === 1 ? '' : 's',
+                        $s['assists'], $s['assists'] === 1 ? '' : 's',
+                        $s['appearances'], $s['appearances'] === 1 ? '' : 's',
+                        self::picksPlayerOnGoals($event) ? 'the most goals and assists' : 'the top rating',
+                    ),
                 'potw_rating' => min(10, round(6 + $s['goals'] + 0.5 * $s['assists'] + 0.5 * $s['cleanSheets'], 1)),
             ];
         } else {

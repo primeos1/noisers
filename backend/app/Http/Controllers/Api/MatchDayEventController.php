@@ -142,6 +142,9 @@ class MatchDayEventController extends Controller
     {
         $squadIds = Player::pluck('id')->all();
         $team = MatchDayFinalizer::computeTeamOfWeek($matchDayEvent, $squadIds);
+        // The finalizer already lets the club's own pick win over the computed
+        // one, so there is nothing to swap here.
+        $playerOfWeek = $team['playerOfWeek'] ?? null;
         // A pick with what they did on the day or the week it was picked for.
         $pick = fn (?array $p) => $p === null ? null : [
             'playerId' => $p['playerId'],
@@ -153,6 +156,7 @@ class MatchDayEventController extends Controller
             'saves' => $p['stats']['saves'] ?? 0,
             'appearances' => $p['stats']['appearances'] ?? 0,
         ];
+        $weeklyAwardFields = MatchDayFinalizer::weeklyAwardFields($matchDayEvent, $squadIds) ?? [];
 
         return response()->json([
             'data' => $team ? [
@@ -166,7 +170,7 @@ class MatchDayEventController extends Controller
                 // GK, DEF, DEF, MID, FWD, FWD — each with what they did that week.
                 'lineup' => array_map($pick, $team['lineup']),
                 'lineupPlayerIds' => $team['lineupPlayerIds'],
-                'playerOfWeek' => $pick($team['playerOfWeek']),
+                'playerOfWeek' => $pick($playerOfWeek),
                 // Most cards across the week's match days, ties going to more reds; null when nobody was booked.
                 'badBoy' => $team['badBoy'],
                 // Each of the week's match days on its own, oldest first.
@@ -199,7 +203,7 @@ class MatchDayEventController extends Controller
                 // Every other award as it stood after this match day, in The
                 // Vale's own shape, so an older week shows its own winners.
                 'awards' => (new ValeContentResource(
-                    (new ValeContent)->forceFill(MatchDayFinalizer::weeklyAwardFields($matchDayEvent, $squadIds) ?? [])
+                    (new ValeContent)->forceFill($weeklyAwardFields)
                 ))->resolve(),
             ] : null,
         ]);

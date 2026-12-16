@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\MatchDayEvent;
 use App\Models\Player;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -328,5 +329,44 @@ class PlayerOfTheWeekWinsTest extends TestCase
             ->assertJsonPath('data.matchDays.1.badBoy', null)
             // The bad boy of the week counts both match days' cards.
             ->assertJsonPath('data.badBoy', ['playerId' => $hothead->id, 'yellowCards' => 2, 'redCards' => 0]);
+    }
+
+    public function test_the_club_can_pick_the_player_of_the_week_by_hand(): void
+    {
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $keeper = Player::factory()->create(['position' => 'GK', 'secondary_position' => null]);
+        $striker = Player::factory()->create(['position' => 'FWD', 'secondary_position' => null]);
+        $other = Player::factory()->create(['position' => 'DEF', 'secondary_position' => null]);
+
+        // Every match day the same 1–0: the keeper's win and clean sheet
+        // out-rate the striker's win and goal. Weeks 1 and 2 pick on goals
+        // (the striker), weeks 3 and 4 pick on rating (the keeper).
+        foreach (range(1, 8) as $day) {
+            $this->playWeekDay("md{$day}", 'Sun 28 Sept', [$keeper->id, $striker->id], [$other->id], [[$striker->id, null]]);
+        }
+        $this->getJson('/api/match-day-events/md5/team-of-week')
+            ->assertJsonPath('data.week', 3)
+            ->assertJsonPath('data.playerOfWeek.playerId', $keeper->id);
+
+        // The committee hands week 3 to the striker instead.
+        MatchDayEvent::findOrFail('md5')->update(['player_of_week_override_id' => $striker->id]);
+
+        // Both match days of the week show the hand-picked player...
+        foreach (['md5', 'md6'] as $id) {
+            $this->getJson("/api/match-day-events/{$id}/team-of-week")
+                ->assertJsonPath('data.playerOfWeek.playerId', $striker->id)
+                ->assertJsonPath('data.awards.playerOfTheWeek.playerId', $striker->id);
+        }
+        // ...and the honours count follows: the striker has won weeks 1, 2 and
+        // 3, the keeper only week 4 — the one saved in The Vale, which is a
+        // snapshot written when a match day is finalized.
+        $this->getJson("/api/players/{$striker->id}")
+            ->assertJsonPath('data.playerOfTheWeekWins', 3);
+        $this->getJson("/api/players/{$keeper->id}")
+            ->assertJsonPath('data.playerOfTheWeekWins', 1);
+
+        // The team of the week is untouched — only the player of the week moves.
+        $this->getJson('/api/match-day-events/md5/team-of-week')
+            ->assertJsonPath('data.lineupPlayerIds', [$keeper->id, $other->id, $striker->id]);
     }
 }
