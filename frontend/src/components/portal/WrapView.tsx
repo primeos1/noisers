@@ -277,7 +277,7 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
         mood: "reveal",
         sfx: "fanfare",
         node: (
-          <div className="wrap-intro">
+          <div className="wrap-intro" onClick={() => go(1)}>
             <p className="wrap-kicker">
               <span>Noisers FC</span>
               <i />
@@ -298,7 +298,18 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
               {stats.appearances} games · {stats.goals} goals · {stats.assists} assists
             </p>
 
-            <p className="wrap-intro-tap">Tap to begin</p>
+            <button
+              type="button"
+              className="wrap-intro-tap"
+              onClick={(e) => {
+                // The whole card advances on a tap; don't let the button
+                // count it twice.
+                e.stopPropagation();
+                go(1);
+              }}
+            >
+              Tap to begin
+            </button>
           </div>
         ),
       },
