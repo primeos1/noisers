@@ -10,6 +10,9 @@ import { cardCounts, playerGameLog, positions, sortEvents, useMyShirt } from "..
 import MembershipBadge from "../../components/MembershipBadge";
 import { playerInsights } from "../../lib/insights";
 import { InsightsTeaser } from "../../components/portal/Insights";
+import WrapPrompt from "../../components/portal/WrapPrompt";
+import WrapView from "../../components/portal/WrapView";
+import { buildWrap, tierOf } from "../../lib/wrap";
 import {
   CardPips,
   Empty,
@@ -24,13 +27,14 @@ import {
 
 const groupName = { GK: "Goalkeepers", DEF: "Defenders", MID: "Midfielders", FWD: "Forwards" } as const;
 
-function MyShirt({ player, onChange }: { player: Player; onChange: () => void }) {
+function MyShirt({ player, onChange, onWrap }: { player: Player; onChange: () => void; onWrap: () => void }) {
   const { cards } = useCards();
   const { events } = useMatchDay();
   const { players } = useSquad();
   const insights = useMemo(() => playerInsights(player, players, events), [player, players, events]);
   const fines = cardCounts(cards, player.id);
   const form = playerGameLog(events, player.id).filter((g) => g.result).slice(0, 5);
+  const tier = tierOf(player.rating);
 
   return (
     <section className="mb-6 overflow-hidden rounded-3xl bg-[radial-gradient(120%_90%_at_100%_0%,rgba(168,132,31,0.18),transparent_60%)] bg-ink-raised ring-1 ring-white/5">
@@ -55,6 +59,28 @@ function MyShirt({ player, onChange }: { player: Player; onChange: () => void })
         </span>
       </div>
       <InsightsTeaser player={player} insights={insights} />
+      <button
+        type="button"
+        onClick={onWrap}
+        className="flex w-full items-center gap-3 border-t border-ink-line/70 px-4 py-3 text-left transition-colors hover:bg-ink-line/20"
+      >
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-sm font-black"
+          style={{ background: `${tier.metal}26`, color: tier.bright, boxShadow: `0 0 0 1px ${tier.metal}55` }}
+          aria-hidden="true"
+        >
+          {tier.label[0]}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-paper">See my wrap</span>
+          <span className="block text-xs text-mist">
+            Your {tier.label} {tier.status.toLowerCase()} season, told in ten slides
+          </span>
+        </span>
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-mist" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+      </button>
       <div className="grid grid-cols-2 border-t border-ink-line/70 text-sm font-semibold">
         <Link to={`/portal/players/${player.id}`} className="py-3 text-center text-paper transition-colors hover:bg-ink-line/30">
           Open my profile
@@ -97,10 +123,26 @@ export default function PortalSquad() {
   const { events } = useMatchDay();
   const [myShirt, setMyShirt] = useMyShirt();
   const [query, setQuery] = useState("");
+  // The tier reveal waits until the squad has loaded, so the wrap has real
+  // numbers in it rather than an empty shell.
+  const [promptFor, setPromptFor] = useState<number | null>(null);
+  const [wrapOpen, setWrapOpen] = useState(false);
 
   const me = players.find((p) => p.id === myShirt);
   const latest = sortEvents(events)[0];
   const roughest = roughestPlayer(players);
+
+  const promptPlayer = players.find((p) => p.id === promptFor) ?? null;
+  const wrap = useMemo(
+    () => (wrapOpen && me ? buildWrap(me, players, events, cards) : null),
+    [wrapOpen, me, players, events, cards],
+  );
+
+  // Claiming a shirt greets you with the tier reveal.
+  function claim(playerId: number) {
+    setMyShirt(playerId);
+    setPromptFor(playerId);
+  }
 
   const q = query.trim().toLowerCase();
   const visible = useMemo(
@@ -112,7 +154,27 @@ export default function PortalSquad() {
     <>
       <h1 className="sr-only">Squad</h1>
 
-      {me ? <MyShirt player={me} onChange={() => setMyShirt(null)} /> : players.length > 0 && <PickShirt players={players} onPick={setMyShirt} />}
+      {me ? (
+        <MyShirt player={me} onChange={() => setMyShirt(null)} onWrap={() => setWrapOpen(true)} />
+      ) : players.length > 0 ? (
+        <PickShirt players={players} onPick={claim} />
+      ) : null}
+
+      {promptPlayer ? (
+        <WrapPrompt
+          player={promptPlayer}
+          squad={players}
+          events={events}
+          cards={cards}
+          onOpen={() => {
+            setPromptFor(null);
+            setWrapOpen(true);
+          }}
+          onClose={() => setPromptFor(null)}
+        />
+      ) : null}
+
+      {wrap ? <WrapView wrap={wrap} onClose={() => setWrapOpen(false)} /> : null}
 
       {latest && (
         <Group title="Latest match day" aside={latest.status === "live" ? <LiveTag /> : <span className="capitalize">{latest.date}</span>}>

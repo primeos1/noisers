@@ -10,6 +10,9 @@ import MembershipBadge from "../../components/MembershipBadge";
 import { playerInsights } from "../../lib/insights";
 import { InsightsPanel } from "../../components/portal/Insights";
 import EditProfileModal from "../../components/portal/EditProfileModal";
+import WrapPrompt from "../../components/portal/WrapPrompt";
+import WrapView from "../../components/portal/WrapView";
+import { buildWrap } from "../../lib/wrap";
 import { useAuth } from "../../lib/AuthContext";
 import {
   CardPips,
@@ -45,6 +48,8 @@ export default function PortalPlayer() {
   const [myShirt, setMyShirt] = useMyShirt();
   const { user } = useAuth();
   const [editing, setEditing] = useState(false);
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [wrapOpen, setWrapOpen] = useState(false);
   const [searchParams] = useSearchParams();
   const requested = searchParams.get("tab") as Tab | null;
   const [tab, setTab] = useState<Tab>(requested && TABS.includes(requested) ? requested : "insights");
@@ -118,11 +123,27 @@ export default function PortalPlayer() {
                 )}
                 <button
                   type="button"
-                  onClick={() => setMyShirt(isMe ? null : playerId)}
+                  onClick={() => {
+                    if (isMe) {
+                      setMyShirt(null);
+                      return;
+                    }
+                    setMyShirt(playerId);
+                    setPromptOpen(true);
+                  }}
                   className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${isMe ? "bg-paper text-ink" : "bg-ink text-paper-dim ring-1 ring-ink-line hover:text-paper"}`}
                 >
                   {isMe ? "This is you" : "This is me"}
                 </button>
+                {isMe ? (
+                  <button
+                    type="button"
+                    onClick={() => setWrapOpen(true)}
+                    className="rounded-full px-3.5 py-1.5 text-sm font-semibold text-paper-dim ring-1 ring-ink-line transition-colors hover:text-paper"
+                  >
+                    My wrap
+                  </button>
+                ) : null}
               </div>
             </div>
             {player.bio && <p className="mt-4 whitespace-pre-line text-sm text-paper-dim">{player.bio}</p>}
@@ -131,6 +152,24 @@ export default function PortalPlayer() {
       </section>
 
       {editing && <EditProfileModal player={player} onClose={() => setEditing(false)} />}
+
+      {promptOpen ? (
+        <WrapPrompt
+          player={player}
+          squad={players}
+          events={events}
+          cards={cards}
+          onOpen={() => {
+            setPromptOpen(false);
+            setWrapOpen(true);
+          }}
+          onClose={() => setPromptOpen(false)}
+        />
+      ) : null}
+
+      {wrapOpen ? (
+        <WrapView wrap={buildWrap(player, players, events, cards)} onClose={() => setWrapOpen(false)} />
+      ) : null}
 
       <Figures
         items={[
