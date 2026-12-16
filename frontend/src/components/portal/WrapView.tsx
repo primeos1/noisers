@@ -6,6 +6,11 @@
 // copy. The colours come from the player's tier (see lib/wrap.ts), so the
 // whole thing wears the same metal as their trading card.
 //
+// The deck opens on a title card, runs through the season — the tier, the
+// archetype, the numbers — and finishes on the two people who defined it:
+// the best team-mate and the nemesis. Those last two slides are duels, and
+// they carry the weight of the whole thing.
+//
 // A tap on the right half moves forward, a tap on the left half goes back,
 // and the bottom bar has the same controls for anyone who would rather not
 // guess. Sound is optional and off until the player turns it on.
@@ -16,6 +21,7 @@ import { Link } from "react-router-dom";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { useCountUp } from "../../lib/useCountUp";
 import { wrapAudio } from "../../lib/wrapAudio";
+import { wrapMusic, type Mood } from "../../lib/wrapMusic";
 import { ordinal } from "../../lib/insights";
 import { wrapShareText, type Wrap } from "../../lib/wrap";
 
@@ -91,13 +97,131 @@ function Figure({ value, decimals = 0, label, suffix }: { value: number; decimal
   );
 }
 
+/**
+ * The duel card — two players, face to face, with the numbers between them.
+ * Used for both the best team-mate and the nemesis, so the two slides read
+ * as the same kind of fight: one won, one lost.
+ */
+function Duel({
+  mine,
+  theirs,
+  minePhoto,
+  theirsPhoto,
+  mineName,
+  theirsName,
+  mineLabel,
+  theirsLabel,
+  verdict,
+  tone,
+}: {
+  mine: string;
+  theirs: string;
+  minePhoto: string;
+  theirsPhoto: string;
+  mineName: string;
+  theirsName: string;
+  mineLabel: string;
+  theirsLabel: string;
+  verdict: string;
+  tone: "win" | "loss";
+}) {
+  return (
+    <div className="wrap-duel" data-tone={tone}>
+      <div className="wrap-duel-side" data-side="mine">
+        <div className="wrap-duel-photo">
+          <img src={minePhoto} alt="" />
+        </div>
+        <p className="wrap-duel-name">{mineName}</p>
+        <p className="wrap-duel-label">{mineLabel}</p>
+        <p className="wrap-duel-score">{mine}</p>
+      </div>
+
+      <div className="wrap-duel-vs" aria-hidden="true">
+        <span className="wrap-duel-line" />
+        <b>VS</b>
+        <span className="wrap-duel-line" />
+      </div>
+
+      <div className="wrap-duel-side" data-side="theirs">
+        <div className="wrap-duel-photo">
+          <img src={theirsPhoto} alt="" />
+        </div>
+        <p className="wrap-duel-name">{theirsName}</p>
+        <p className="wrap-duel-label">{theirsLabel}</p>
+        <p className="wrap-duel-score">{theirs}</p>
+      </div>
+
+      <p className="wrap-duel-verdict">{verdict}</p>
+    </div>
+  );
+}
+
+/**
+ * The partnership card — two players, side by side, with the numbers
+ * between them. Used for the best team-mate: the win rate is the score.
+ */
+function Partnership({
+  minePhoto,
+  theirsPhoto,
+  mineName,
+  theirsName,
+  mineLabel,
+  theirsLabel,
+  mineScore,
+  theirsScore,
+  verdict,
+}: {
+  minePhoto: string;
+  theirsPhoto: string;
+  mineName: string;
+  theirsName: string;
+  mineLabel: string;
+  theirsLabel: string;
+  mineScore: string;
+  theirsScore: string;
+  verdict: string;
+}) {
+  return (
+    <div className="wrap-duel wrap-partner" data-tone="win">
+      <div className="wrap-duel-side" data-side="mine">
+        <div className="wrap-duel-photo">
+          <img src={minePhoto} alt="" />
+        </div>
+        <p className="wrap-duel-name">{mineName}</p>
+        <p className="wrap-duel-label">{mineLabel}</p>
+        <p className="wrap-duel-score">{mineScore}</p>
+      </div>
+
+      <div className="wrap-duel-vs" aria-hidden="true">
+        <span className="wrap-duel-line" />
+        <b>+</b>
+        <span className="wrap-duel-line" />
+      </div>
+
+      <div className="wrap-duel-side" data-side="theirs">
+        <div className="wrap-duel-photo">
+          <img src={theirsPhoto} alt="" />
+        </div>
+        <p className="wrap-duel-name">{theirsName}</p>
+        <p className="wrap-duel-label">{theirsLabel}</p>
+        <p className="wrap-duel-score">{theirsScore}</p>
+      </div>
+
+      <p className="wrap-duel-verdict">{verdict}</p>
+    </div>
+  );
+}
+
 export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () => void }) {
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
-  const [soundOn, setSoundOn] = useState(false);
-  const { player, tier, archetype, stats, lines } = wrap;
+  const { player, tier, archetype, stats, lines, relations } = wrap;
   const audio = useMemo(() => wrapAudio(), []);
+  const music = useMemo(() => wrapMusic(), []);
+  // The prompt may already have the sound on — the engines are shared, so
+  // the deck picks up wherever the prompt left off.
+  const [soundOn, setSoundOn] = useState(() => wrapAudio().on && wrapMusic().on);
   const closeRef = useRef(onClose);
   // The slide count is only known once the slides are built, but `go` needs
   // it — so it is read from a ref rather than closing over the array.
@@ -140,24 +264,53 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
     };
   }, []);
 
-  // The tier reveal gets its fanfare once, when the deck opens.
-  const opened = useRef(false);
-  useEffect(() => {
-    if (opened.current) return;
-    opened.current = true;
-    if (soundOn) audio.fanfare();
-  }, [audio, soundOn]);
-
   const slides = useMemo(() => {
     const first = player.name.split(" ")[0];
     const short = player.name.split(" ")[0];
+    const mate = relations.bestMate;
+    const nemesis = relations.nemesis;
+
     return [
       {
+        id: "intro",
+        mood: "reveal" as Mood,
+        sfx: "fanfare" as const,
+        node: (
+          <div className="wrap-intro">
+            <p className="wrap-kicker">
+              <span>Noisers FC</span>
+              <i />
+              <span>The 2026 Wrap</span>
+            </p>
+
+            <h2 className="wrap-intro-name">
+              {first}
+              <span className="wrap-intro-surname">{player.name.slice(first.length).trim()}</span>
+            </h2>
+
+            <div className="wrap-intro-photo">
+              <img src={player.photo} alt="" />
+              <span className="wrap-intro-number">{player.number}</span>
+            </div>
+
+            <p className="wrap-intro-line">
+              {stats.appearances} games · {stats.goals} goals · {stats.assists} assists
+            </p>
+
+            <p className="wrap-intro-tap">Tap to begin</p>
+          </div>
+        ),
+      },
+      {
         id: "tier",
+        mood: "reveal" as Mood,
+        sfx: "fanfare" as const,
         node: (
           <>
-            <p className="wrap-line text-sm" style={{ color: "var(--wrap-bright)" }}>
-              Your Noisers Wrap
+            <p className="wrap-kicker">
+              <span>Card 01</span>
+              <i />
+              <span>Your tier</span>
             </p>
             <h2 className="wrap-head text-5xl sm:text-6xl">
               {first}, you are
@@ -174,8 +327,15 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
       },
       {
         id: "archetype",
+        mood: "chill" as Mood,
+        sfx: "blip" as const,
         node: (
           <>
+            <p className="wrap-kicker">
+              <span>Card 02</span>
+              <i />
+              <span>Your archetype</span>
+            </p>
             <h2 className="wrap-head text-5xl sm:text-6xl">
               You are
               <br />
@@ -191,9 +351,15 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
       },
       {
         id: "apps",
+        mood: "chill" as Mood,
+        sfx: "blip" as const,
         node: (
           <>
-            <p className="wrap-line text-sm">Games played</p>
+            <p className="wrap-kicker">
+              <span>Card 03</span>
+              <i />
+              <span>Turn up</span>
+            </p>
             <Figure value={stats.appearances} label="match days" />
             <p className="wrap-line">{lines.appearances}</p>
             <div className="wrap-face h-44 w-full sm:h-60">
@@ -204,8 +370,15 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
       },
       {
         id: "scoring",
+        mood: "chill" as Mood,
+        sfx: "blip" as const,
         node: (
           <>
+            <p className="wrap-kicker">
+              <span>Card 04</span>
+              <i />
+              <span>Output</span>
+            </p>
             <h2 className="wrap-head text-4xl sm:text-5xl">
               {stats.goals > 0 ? "You put the ball in the net." : "You made the goals that mattered."}
             </h2>
@@ -232,8 +405,15 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
       },
       {
         id: "journey",
+        mood: "chill" as Mood,
+        sfx: "blip" as const,
         node: (
           <>
+            <p className="wrap-kicker">
+              <span>Card 05</span>
+              <i />
+              <span>The climb</span>
+            </p>
             <h2 className="wrap-head text-4xl sm:text-5xl">
               {stats.ratingDelta > 0 ? "You got better." : stats.ratingDelta < 0 ? "The season took its toll." : "You held your level."}
             </h2>
@@ -251,8 +431,15 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
       },
       {
         id: "form",
+        mood: "chill" as Mood,
+        sfx: "blip" as const,
         node: (
           <>
+            <p className="wrap-kicker">
+              <span>Card 06</span>
+              <i />
+              <span>Form</span>
+            </p>
             <h2 className="wrap-head text-4xl sm:text-5xl">
               {stats.winRate !== null && stats.winRate >= 0.6
                 ? "You won more than you lost."
@@ -285,8 +472,15 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
       },
       {
         id: "rank",
+        mood: "chill" as Mood,
+        sfx: "blip" as const,
         node: (
           <>
+            <p className="wrap-kicker">
+              <span>Card 07</span>
+              <i />
+              <span>The ladder</span>
+            </p>
             <h2 className="wrap-head text-4xl sm:text-5xl">
               You were <span style={{ color: "var(--wrap-bright)" }}>{ordinal(stats.rank)}</span> in the squad.
             </h2>
@@ -296,26 +490,16 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
         ),
       },
       {
-        id: "chemistry",
-        node: (
-          <>
-            <h2 className="wrap-head text-4xl sm:text-5xl">The people you played with.</h2>
-            <p className="wrap-line">{lines.chemistry}</p>
-            {stats.earliestGoal !== null ? (
-              <p className="wrap-line">
-                Your earliest goal came in the <span className="font-semibold text-paper">{stats.earliestGoal}th minute</span>. You did not wait around.
-              </p>
-            ) : null}
-            <div className="wrap-face h-40 w-full sm:h-52">
-              <img src={player.photo} alt="" className="h-full w-full object-cover" />
-            </div>
-          </>
-        ),
-      },
-      {
         id: "discipline",
+        mood: "chill" as Mood,
+        sfx: "whistle" as const,
         node: (
           <>
+            <p className="wrap-kicker">
+              <span>Card 08</span>
+              <i />
+              <span>The referee</span>
+            </p>
             <h2 className="wrap-head text-4xl sm:text-5xl">{stats.fines.count === 0 ? "Clean record." : "The cards."}</h2>
             <div className="flex items-end gap-8">
               <div>
@@ -341,8 +525,15 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
       },
       {
         id: "badges",
+        mood: "chill" as Mood,
+        sfx: "blip" as const,
         node: (
           <>
+            <p className="wrap-kicker">
+              <span>Card 09</span>
+              <i />
+              <span>Achievements</span>
+            </p>
             <h2 className="wrap-head text-4xl sm:text-5xl">
               {stats.earnedBadges} of {stats.totalBadges} unlocked.
             </h2>
@@ -370,9 +561,103 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
         ),
       },
       {
+        // The best team-mate: the partnership slide.
+        id: "mate",
+        mood: "victory" as Mood,
+        sfx: "cheer" as const,
+        node: mate ? (
+          <>
+            <p className="wrap-kicker">
+              <span>Card 10</span>
+              <i />
+              <span>Your best team-mate</span>
+            </p>
+            <h2 className="wrap-head text-4xl sm:text-5xl">
+              You two were <span style={{ color: "var(--wrap-bright)" }}>unbeatable</span>.
+            </h2>
+            <Partnership
+              minePhoto={player.photo}
+              theirsPhoto={mate.player.photo}
+              mineName={player.name}
+              theirsName={mate.player.name}
+              mineLabel={`${mate.wins} wins together`}
+              theirsLabel={`${mate.draws} drawn · ${mate.losses} lost`}
+              mineScore={`${Math.round((mate.wins / mate.games) * 100)}%`}
+              theirsScore={`${mate.games} games`}
+              verdict={`${mate.games} games side by side. You won ${mate.wins} of them together — a ${Math.round((mate.wins / mate.games) * 100)}% partnership, the best in the club.`}
+            />
+            <p className="wrap-line">{lines.mate}</p>
+          </>
+        ) : (
+          <>
+            <p className="wrap-kicker">
+              <span>Card 10</span>
+              <i />
+              <span>Your best team-mate</span>
+            </p>
+            <h2 className="wrap-head text-4xl sm:text-5xl">Nobody to pair with yet.</h2>
+            <p className="wrap-line">{lines.mate}</p>
+            <div className="wrap-face h-44 w-full sm:h-64">
+              <img src={player.photo} alt="" className="h-full w-full object-cover" />
+            </div>
+          </>
+        ),
+      },
+      {
+        // The nemesis: the duel slide.
+        id: "nemesis",
+        mood: "tense" as Mood,
+        sfx: "boo" as const,
+        node: nemesis ? (
+          <>
+            <p className="wrap-kicker">
+              <span>Card 11</span>
+              <i />
+              <span>Your nemesis</span>
+            </p>
+            <h2 className="wrap-head text-4xl sm:text-5xl">
+              This one got under your skin.
+            </h2>
+            <Duel
+              mine={`${nemesis.wins}`}
+              theirs={`${nemesis.losses}`}
+              minePhoto={player.photo}
+              theirsPhoto={nemesis.player.photo}
+              mineName={player.name}
+              theirsName={nemesis.player.name}
+              mineLabel={`${nemesis.wins} wins against them`}
+              theirsLabel={`${nemesis.losses} times they beat you`}
+              verdict={`${nemesis.games} times you met ${nemesis.player.name.split(" ")[0]} across the halfway line. They took ${nemesis.losses} off you. Next season is a different story.`}
+              tone="loss"
+            />
+            <p className="wrap-line">{lines.nemesis}</p>
+          </>
+        ) : (
+          <>
+            <p className="wrap-kicker">
+              <span>Card 11</span>
+              <i />
+              <span>Your nemesis</span>
+            </p>
+            <h2 className="wrap-head text-4xl sm:text-5xl">You have no nemesis. Lucky.</h2>
+            <p className="wrap-line">{lines.nemesis}</p>
+            <div className="wrap-face h-44 w-full sm:h-64">
+              <img src={player.photo} alt="" className="h-full w-full object-cover" />
+            </div>
+          </>
+        ),
+      },
+      {
         id: "end",
+        mood: "victory" as Mood,
+        sfx: "fanfare" as const,
         node: (
           <>
+            <p className="wrap-kicker">
+              <span>The last card</span>
+              <i />
+              <span>That was your season</span>
+            </p>
             <h2 className="wrap-head text-5xl sm:text-6xl">
               {short}, that was your season.
             </h2>
@@ -401,12 +686,40 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
           </>
         ),
       },
-    ] satisfies { id: string; node: ReactNode }[];
-  }, [player, tier, archetype, stats, lines, wrap]);
+    ] satisfies { id: string; mood: Mood; sfx: string; node: ReactNode }[];
+  }, [player, tier, archetype, stats, lines, relations, wrap]);
 
   useEffect(() => {
     slideCount.current = slides.length;
   }, [slides.length]);
+
+  // The soundtrack follows the slide: the duels get tense, the ending gets
+  // loud, and the quiet number slides settle back down.
+  useEffect(() => {
+    if (!soundOn) return;
+    music.setMood(slides[index]?.mood ?? "chill");
+  }, [index, slides, soundOn, music]);
+
+  // The sfx for the slide that just landed.
+  const landed = useRef(-1);
+  useEffect(() => {
+    if (!soundOn || landed.current === index) return;
+    landed.current = index;
+    const sfx = slides[index]?.sfx;
+    if (sfx === "fanfare") {
+      audio.fanfare();
+      music.accent();
+    } else if (sfx === "cheer") {
+      audio.cheer();
+      music.accent();
+    } else if (sfx === "boo") {
+      audio.boo();
+    } else if (sfx === "whistle") {
+      audio.whistle();
+    } else if (sfx === "blip") {
+      audio.blip(720);
+    }
+  }, [index, slides, soundOn, audio, music]);
 
   const sparks = useMemo(
     () =>
@@ -431,9 +744,21 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
   } as CSSProperties;
 
   async function toggleSound() {
-    const on = await audio.toggle();
+    if (soundOn) {
+      audio.disable();
+      music.disable();
+      setSoundOn(false);
+      return;
+    }
+    await audio.toggle();
+    await music.enable();
+    const on = audio.on && music.on;
     setSoundOn(on);
-    if (on) audio.blip(880);
+    if (on) {
+      music.setMood(slides[index]?.mood ?? "chill");
+      music.accent();
+      audio.blip(880);
+    }
   }
 
   return createPortal(
@@ -442,6 +767,8 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
       <div className="wrap-turf" />
       <div className="wrap-sweep" />
       <div className="wrap-field" style={{ background: `radial-gradient(85% 55% at 50% 0%, ${tier.field} 0%, transparent 70%)` }} />
+      {/* A soft vignette, so the type always sits on a darker plate. */}
+      <div className="wrap-vignette" aria-hidden="true" />
 
       {/* Progress: one bar per slide, filled as you go. */}
       <div className="wrap-track" aria-hidden="true">
@@ -471,9 +798,17 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
             className="wrap-panel"
             data-state={i === index ? "current" : i < index ? "past" : "future"}
             data-dir={direction}
+            data-slide={s.id}
             aria-hidden={i !== index}
             inert={i !== index}
           >
+            {/* The match-day photo behind the slide, blurred back so the
+                type stays readable. */}
+            {s.id !== "intro" && wrap.backdrops[s.id as keyof Wrap["backdrops"]] ? (
+              <div className="wrap-backdrop" aria-hidden="true">
+                <img src={wrap.backdrops[s.id as keyof Wrap["backdrops"]]} alt="" />
+              </div>
+            ) : null}
             <div className="wrap-panel-inner">{s.node}</div>
           </div>
         ))}

@@ -3,10 +3,16 @@
 // It answers one question — "what tier am I?" — with the reveal, names the
 // archetype, and then opens the full wrap. Shown over a dimmed page, the
 // way a share sheet rises.
+//
+// The card is built like a trading card: the player cut out of the frame,
+// the tier stamped over them, and the numbers along the bottom. Sound is
+// off until the player asks for it.
 
-import { useEffect, useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { buildWrap, type Wrap } from "../../lib/wrap";
+import { wrapAudio } from "../../lib/wrapAudio";
+import { wrapMusic } from "../../lib/wrapMusic";
 import type { Player } from "../../lib/clubData";
 import type { MatchDayEvent } from "../../lib/matchDay";
 import type { CardRecord } from "../../lib/cards";
@@ -48,8 +54,11 @@ export default function WrapPrompt({
 }
 
 function PromptBody({ wrap, onOpen, onClose }: { wrap: Wrap; onOpen: () => void; onClose: () => void }) {
-  const { player, tier, archetype, stats } = wrap;
+  const { player, tier, archetype, stats, relations } = wrap;
   const first = player.name.split(" ")[0];
+  const [soundOn, setSoundOn] = useState(false);
+  const audio = useMemo(() => wrapAudio(), []);
+  const music = useMemo(() => wrapMusic(), []);
 
   const style = {
     "--wrap-metal": tier.metal,
@@ -59,7 +68,7 @@ function PromptBody({ wrap, onOpen, onClose }: { wrap: Wrap; onOpen: () => void;
 
   const sparks = useMemo(
     () =>
-      Array.from({ length: 10 }, (_, i) => ({
+      Array.from({ length: 14 }, (_, i) => ({
         s: 2 + (i % 3) * 1.4,
         left: `${(i * 9.7 + 4) % 94}%`,
         dx: `${((i % 5) - 2) * 12}px`,
@@ -68,9 +77,27 @@ function PromptBody({ wrap, onOpen, onClose }: { wrap: Wrap; onOpen: () => void;
     [],
   );
 
+  async function toggleSound() {
+    if (soundOn) {
+      audio.disable();
+      music.disable();
+      setSoundOn(false);
+      return;
+    }
+    await audio.toggle();
+    await music.enable();
+    const on = audio.on && music.on;
+    setSoundOn(on);
+    if (on) {
+      music.setMood("reveal");
+      music.accent();
+      audio.blip(880);
+    }
+  }
+
   return (
     <div
-      className="wrap-stage"
+      className="wrap-stage wrap-prompt"
       style={style}
       role="dialog"
       aria-modal="true"
@@ -78,10 +105,12 @@ function PromptBody({ wrap, onOpen, onClose }: { wrap: Wrap; onOpen: () => void;
     >
       <div className="wrap-pitch" />
       <div className="wrap-turf" />
+      <div className="wrap-sweep" />
       <div
         className="wrap-field"
         style={{ background: `radial-gradient(90% 60% at 50% 0%, ${tier.field} 0%, transparent 72%)` }}
       />
+      <div className="wrap-vignette" aria-hidden="true" />
 
       {sparks.map((sp, i) => (
         <span
@@ -92,43 +121,92 @@ function PromptBody({ wrap, onOpen, onClose }: { wrap: Wrap; onOpen: () => void;
       ))}
 
       <div className="wrap-panel" data-state="current">
-        <div className="wrap-panel-inner items-center text-center">
-          <p className="wrap-line text-sm" style={{ color: "var(--wrap-bright)" }}>
-            That is your shirt
+        <div className="wrap-panel-inner wrap-prompt-inner">
+          <p className="wrap-kicker justify-center">
+            <span>Noisers FC</span>
+            <i />
+            <span>Your card</span>
           </p>
 
-          <div className="wrap-face h-40 w-40 shrink-0 rounded-full sm:h-52 sm:w-52">
-            <img src={player.photo} alt="" className="h-full w-full object-cover" />
+          {/* The card itself: the player cut out, the tier stamped over. */}
+          <div className="wrap-prompt-card">
+            <div className="wrap-prompt-foil" aria-hidden="true" />
+            <div className="wrap-prompt-photo">
+              <img src={player.photo} alt="" />
+            </div>
+            <span className="wrap-prompt-number">{player.number}</span>
+            <span className="wrap-stamp wrap-stamp-in wrap-prompt-stamp">{tier.label}</span>
           </div>
 
-          <h2 className="wrap-head text-4xl sm:text-5xl">
-            {first}, you are
+          <h2 className="wrap-prompt-name">
+            {first}
+            <span>{player.name.slice(first.length).trim()}</span>
           </h2>
-
-          <span className="wrap-stamp wrap-stamp-in inline-block w-fit px-4 py-2 text-2xl sm:text-3xl">{tier.label}</span>
 
           <p className="wrap-line text-center text-base sm:text-lg">{tier.verdict}</p>
 
-          <p className="wrap-line text-center text-base sm:text-lg">{archetype.line}</p>
+          <p className="wrap-prompt-archetype" style={{ color: archetype.accent }}>
+            {archetype.title}
+          </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-1 text-sm text-mist">
+          <div className="wrap-prompt-stats">
             <span>
-              <b className="font-display text-xl font-bold text-paper">{stats.appearances}</b> games
+              <b>{stats.appearances}</b> games
             </span>
             <span>
-              <b className="font-display text-xl font-bold text-paper">{stats.goals}</b> goals
+              <b>{stats.goals}</b> goals
             </span>
             <span>
-              <b className="font-display text-xl font-bold text-paper">{stats.assists}</b> assists
+              <b>{stats.assists}</b> assists
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
+          {/* The two people who defined the season, named up front. */}
+          {relations.bestMate || relations.nemesis ? (
+            <div className="wrap-prompt-links">
+              {relations.bestMate ? (
+                <span>
+                  <i>Best mate</i>
+                  {relations.bestMate.player.name.split(" ")[0]}
+                </span>
+              ) : null}
+              {relations.nemesis ? (
+                <span>
+                  <i>Nemesis</i>
+                  {relations.nemesis.player.name.split(" ")[0]}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="wrap-prompt-actions">
             <button type="button" className="wrap-share" onClick={onOpen}>
               Show me my wrap
             </button>
             <button type="button" className="wrap-chip" onClick={onClose}>
               Later
+            </button>
+            <button
+              type="button"
+              className="wrap-chip"
+              onClick={toggleSound}
+              aria-pressed={soundOn}
+              aria-label={soundOn ? "Turn sound off" : "Turn sound on"}
+              style={soundOn ? { color: tier.bright, borderColor: `${tier.metal}66` } : undefined}
+            >
+              {soundOn ? (
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+                  <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                  <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+                  <line x1="22" y1="9" x2="16" y2="15" />
+                  <line x1="16" y1="9" x2="22" y2="15" />
+                </svg>
+              )}
             </button>
           </div>
         </div>

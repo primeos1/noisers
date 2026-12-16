@@ -10,6 +10,7 @@ import { formatNaira, type CardRecord } from "./cards";
 import type { MatchDayEvent } from "./matchDay";
 import { cardCounts, playerGameLog } from "./portal";
 import { playerInsights } from "./insights";
+import { photos } from "./photos";
 
 export type TierId = "bronze" | "silver" | "gold";
 
@@ -213,6 +214,113 @@ function ordinal(n: number): string {
   return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
 }
 
+// ---- Relationships ---------------------------------------------------------
+
+export interface Mate {
+  player: Player;
+  /** Games you were on the pitch at the same time. */
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  /** Your goals in the games you shared. */
+  goals: number;
+  /** Your assists in the games you shared. */
+  assists: number;
+}
+
+export interface Rival {
+  player: Player;
+  /** Games where they were on the other side of the pitch. */
+  games: number;
+  /** Times you beat them. */
+  wins: number;
+  draws: number;
+  /** Times they beat you. */
+  losses: number;
+  /** Your team's goals in the meetings. */
+  goalsFor: number;
+  /** Their team's goals in the meetings. */
+  goalsAgainst: number;
+}
+
+export interface Relationships {
+  /** The squad-mate you have won the most with. */
+  bestMate: Mate | null;
+  /** The squad-mate who has taken you down the most. */
+  nemesis: Rival | null;
+  /** The player you have shared the pitch with most often. */
+  mostPlayed: Mate | null;
+  /** The player you have faced most often. */
+  mostFaced: Rival | null;
+  /** Everyone you have played alongside. */
+  mates: Mate[];
+  /** Everyone you have faced. */
+  rivals: Rival[];
+}
+
+/**
+ * Who you played with and who you played against.
+ *
+ * Noisers matches are internal, so a "teammate" is a squad-mate in your
+ * XI and a "rival" is a squad-mate in the other one — the same people, on
+ * the other side of the halfway line. The best mate is the one you have
+ * won the most with; the nemesis is the one who has beaten you most.
+ */
+export function relationshipsFor(playerId: number, squad: Player[], events: MatchDayEvent[]): Relationships {
+  const byId = new Map(squad.map((p) => [p.id, p]));
+  const log = playerGameLog(events, playerId).filter((g) => g.result !== null);
+  const mateMap = new Map<number, Mate>();
+  const rivalMap = new Map<number, Rival>();
+
+  for (const g of log) {
+    const other = g.teamIndex === 0 ? 1 : 0;
+
+    for (const id of g.game.teams[g.teamIndex].players) {
+      if (typeof id !== "number" || id === playerId) continue;
+      const p = byId.get(id);
+      if (!p) continue;
+      const m = mateMap.get(id) ?? { player: p, games: 0, wins: 0, draws: 0, losses: 0, goals: 0, assists: 0 };
+      m.games++;
+      if (g.result === "W") m.wins++;
+      else if (g.result === "D") m.draws++;
+      else m.losses++;
+      m.goals += g.goals;
+      m.assists += g.assists;
+      mateMap.set(id, m);
+    }
+
+    for (const id of g.game.teams[other].players) {
+      if (typeof id !== "number" || id === playerId) continue;
+      const p = byId.get(id);
+      if (!p) continue;
+      const r = rivalMap.get(id) ?? { player: p, games: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 };
+      r.games++;
+      if (g.result === "W") r.wins++;
+      else if (g.result === "D") r.draws++;
+      else r.losses++;
+      r.goalsFor += g.goalsFor;
+      r.goalsAgainst += g.goalsAgainst;
+      rivalMap.set(id, r);
+    }
+  }
+
+  const mates = [...mateMap.values()];
+  const rivals = [...rivalMap.values()];
+
+  // Points first (three for a win, one for a draw), then volume.
+  const byPoints = (a: Mate, b: Mate) => b.wins * 3 + b.draws - (a.wins * 3 + a.draws) || b.games - a.games;
+
+  return {
+    bestMate: mates.length ? [...mates].sort(byPoints)[0] : null,
+    nemesis: rivals.filter((r) => r.losses > 0).sort((a, b) => b.losses - a.losses || b.games - a.games)[0] ?? null,
+    mostPlayed: mates.length ? [...mates].sort((a, b) => b.games - a.games || byPoints(a, b))[0] : null,
+    mostFaced: rivals.length ? [...rivals].sort((a, b) => b.games - a.games)[0] : null,
+    mates: mates.sort(byPoints),
+    rivals: rivals.sort((a, b) => b.losses - a.losses || b.games - a.games),
+  };
+}
+
 // ---- The wrap --------------------------------------------------------------
 
 export interface WrapStats {
@@ -263,11 +371,34 @@ export interface Wrap {
     form: string;
     rank: string;
     chemistry: string;
+    mate: string;
+    nemesis: string;
     discipline: string;
     badges: string;
   };
   /** The comparison bar on the rank slide: the squad's five best, by rating. */
   ladder: { name: string; rating: number; mine: boolean }[];
+  /** Who you played with, and who you played against. */
+  relations: Relationships;
+  /**
+   * The photography that sits behind each slide — the floodlights, the
+   * tunnel, the pitch. Pulled from the club's own match-day library so the
+   * wrap feels like it was shot at a real match.
+   */
+  backdrops: {
+    tier: string;
+    archetype: string;
+    apps: string;
+    scoring: string;
+    journey: string;
+    form: string;
+    rank: string;
+    discipline: string;
+    badges: string;
+    mate: string;
+    nemesis: string;
+    end: string;
+  };
 }
 
 /** Every number on the wrap, derived from the data the portal already holds. */
@@ -295,6 +426,10 @@ export function buildWrap(player: Player, squad: Player[], events: MatchDayEvent
   const squadAverage = squad.length ? squad.reduce((s, p) => s + p.appearances, 0) / squad.length : 0;
   const apps = player.appearances;
   const goals = player.goals;
+
+  const relations = relationshipsFor(player.id, squad, events);
+  const bestMate = relations.bestMate;
+  const nemesis = relations.nemesis;
 
   const lines = {
     tier:
@@ -336,6 +471,12 @@ export function buildWrap(player: Player, squad: Player[], events: MatchDayEvent
       : insights.bestPartner
         ? `${insights.bestPartner.player.name.split(" ")[0]} is your best teammate — you won ${Math.round((insights.bestPartner.wins / insights.bestPartner.games) * 100)}% together. Keep it up.`
         : "No goal links yet. The chemistry is still loading.",
+    mate: bestMate
+      ? `You and ${bestMate.player.name.split(" ")[0]} have shared the pitch ${bestMate.games} time${bestMate.games === 1 ? "" : "s"} and won ${bestMate.wins} of them. That is the best partnership in the club.`
+      : "You have not shared the pitch with a squad-mate yet. The season is young.",
+    nemesis: nemesis
+      ? `${nemesis.player.name.split(" ")[0]} has been on the other side of the pitch ${nemesis.games} time${nemesis.games === 1 ? "" : "s"} and taken ${nemesis.losses} of them off you. This is a grudge match.`
+      : "Nobody has got the better of you yet. Every game you have played, you have won.",
     discipline: fines.cards.length
       ? `${fines.cards.length} card${fines.cards.length === 1 ? "" : "s"} this season. ${fines.outstanding > 0 ? `${formatNaira(fines.outstanding)} still owed — the committee has your number.` : "Every fine paid. A rare and beautiful thing."}`
       : "Not a single card. The referees had nothing on you all season.",
@@ -381,6 +522,21 @@ export function buildWrap(player: Player, squad: Player[], events: MatchDayEvent
     },
     lines,
     ladder,
+    relations,
+    backdrops: {
+      tier: photos.stadiumFloodlights,
+      archetype: photos.dribbleClose,
+      apps: photos.grassrootsPitch,
+      scoring: photos.bootOnBall,
+      journey: photos.bootTexture,
+      form: photos.emptyPitchNight,
+      rank: photos.stadiumCrowd,
+      discipline: photos.keeperSave,
+      badges: photos.floodlitGroundskeeper,
+      mate: photos.tackleChallenge,
+      nemesis: photos.tackleTwo,
+      end: photos.tunnel,
+    },
   };
 }
 
@@ -390,5 +546,11 @@ export function wrapShareText(wrap: Wrap) {
   const bits = [`${wrap.tier.label} ${wrap.tier.status}.`];
   if (s.appearances > 0) bits.push(`${s.appearances} games, ${s.goals} goals, ${s.assists} assists.`);
   bits.push(`${wrap.archetype.title}.`);
+  if (wrap.relations.bestMate) {
+    bits.push(`Best mate: ${wrap.relations.bestMate.player.name.split(" ")[0]}.`);
+  }
+  if (wrap.relations.nemesis) {
+    bits.push(`Nemesis: ${wrap.relations.nemesis.player.name.split(" ")[0]}.`);
+  }
   return `${wrap.player.name} — ${bits.join(" ")}`;
 }

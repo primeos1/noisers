@@ -137,6 +137,46 @@ export class WrapAudio {
     this.noiseBurst(0.4, 0.05, 420);
   }
 
+  /** A stadium boo — the nemesis slide. */
+  boo() {
+    if (!this.enabled || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    // A detuned pair sliding down, over a band of noise.
+    this.tone(180, 0.9, 0.05, "sawtooth", 90, 0);
+    this.tone(184, 0.9, 0.045, "sawtooth", 92, 0.02);
+    this.noiseBurst(1.1, 0.05, 700);
+    void t;
+  }
+
+  /** A rising cheer — the victory slide. */
+  cheer() {
+    if (!this.enabled || !this.ctx || !this.crowd) return;
+    this.swell(1.6);
+    this.tone(392, 0.9, 0.06, "triangle", 784);
+    this.noiseBurst(0.9, 0.045, 1400);
+  }
+
+  /** A referee's whistle — two quick chirps. */
+  whistle() {
+    if (!this.enabled || !this.ctx) return;
+    for (const at of [0, 0.16]) {
+      this.tone(2450, 0.14, 0.05, "sine", 2750, at);
+      this.tone(3150, 0.14, 0.035, "sine", 3400, at);
+      this.noiseBurst(0.13, 0.02, 3000);
+    }
+  }
+
+  /** A heavy drum hit — the duel slides. */
+  hit() {
+    this.tone(82, 0.6, 0.12, "sine", 48);
+    this.noiseBurst(0.3, 0.06, 900);
+  }
+
+  /** A soft tick, for taps and toggles. */
+  tick() {
+    this.tone(1400, 0.05, 0.03, "square");
+  }
+
   private tone(
     freq: number,
     dur: number,
