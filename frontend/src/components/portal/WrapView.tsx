@@ -21,7 +21,8 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useReducedMotion } from "../../lib/useReducedMotion";
 import { wrapAudio } from "../../lib/wrapAudio";
-import { wrapMusic, type Mood } from "../../lib/wrapMusic";
+import { wrapSound } from "../../lib/wrapSound";
+import type { Mood } from "../../lib/wrapMusic";
 import { ordinal } from "../../lib/insights";
 import { wrapShareText, type Wrap } from "../../lib/wrap";
 import { leagueSeason, leagueWrapFor, type LeagueWrap } from "../../lib/leagueWrap";
@@ -201,10 +202,19 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
   const [direction, setDirection] = useState(1);
   const { player, tier, archetype, stats, lines, relations } = wrap;
   const audio = useMemo(() => wrapAudio(), []);
-  const music = useMemo(() => wrapMusic(), []);
-  // The prompt may already have the sound on — the engines are shared, so
-  // the deck picks up wherever the prompt left off.
-  const [soundOn, setSoundOn] = useState(() => wrapAudio().on && wrapMusic().on);
+  const sound = useMemo(() => wrapSound(), []);
+  // The sound is on from the start — unless the player turned it off on the
+  // tier prompt, which shares the same switch.
+  const [soundOn, setSoundOn] = useState(true);
+
+  // The switch is shared with the prompt, so read it back rather than
+  // keeping a second copy of the state.
+  useEffect(() => {
+    const sync = () => setSoundOn(sound.on);
+    sync();
+    window.addEventListener("noisers-wrap-sound", sync);
+    return () => window.removeEventListener("noisers-wrap-sound", sync);
+  }, [sound]);
   const closeRef = useRef(onClose);
   // The league season, if this player played in it. Null while it loads,
   // and null for good if they are not in the league.
@@ -238,6 +248,26 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
     },
     [index, audio],
   );
+
+  // The sound is on from the moment the wrap opens. The browser will not
+  // let the audio context run until the player has interacted with the
+  // page, so the context is built here and the first tap resumes it.
+  useEffect(() => {
+    void sound.start();
+  }, [sound]);
+
+  // Any tap on the wrap counts as the gesture that unlocks the audio.
+  useEffect(() => {
+    const resume = () => {
+      void sound.resume();
+    };
+    window.addEventListener("pointerdown", resume, { once: true });
+    window.addEventListener("keydown", resume, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", resume);
+      window.removeEventListener("keydown", resume);
+    };
+  }, [sound]);
 
   // Arrow keys move between slides; Escape closes the wrap.
   useEffect(() => {
@@ -721,8 +751,8 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
   // loud, and the quiet number slides settle back down.
   useEffect(() => {
     if (!soundOn) return;
-    music.setMood(slides[index]?.mood ?? "chill");
-  }, [index, slides, soundOn, music]);
+    sound.mood(slides[index]?.mood ?? "chill");
+  }, [index, slides, soundOn, sound]);
 
   // The sfx for the slide that just landed.
   const landed = useRef(-1);
@@ -732,10 +762,10 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
     const sfx = slides[index]?.sfx;
     if (sfx === "fanfare") {
       audio.fanfare();
-      music.accent();
+      sound.accent();
     } else if (sfx === "cheer") {
       audio.cheer();
-      music.accent();
+      sound.accent();
     } else if (sfx === "boo") {
       audio.boo();
     } else if (sfx === "whistle") {
@@ -743,7 +773,7 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
     } else if (sfx === "blip") {
       audio.blip(720);
     }
-  }, [index, slides, soundOn, audio, music]);
+  }, [index, slides, soundOn, audio, sound]);
 
   const sparks = useMemo(
     () =>
@@ -768,19 +798,11 @@ export default function WrapView({ wrap, onClose }: { wrap: Wrap; onClose: () =>
   } as CSSProperties;
 
   async function toggleSound() {
-    if (soundOn) {
-      audio.disable();
-      music.disable();
-      setSoundOn(false);
-      return;
-    }
-    await audio.toggle();
-    await music.enable();
-    const on = audio.on && music.on;
+    const on = await sound.toggle();
     setSoundOn(on);
     if (on) {
-      music.setMood(slides[index]?.mood ?? "chill");
-      music.accent();
+      sound.mood(slides[index]?.mood ?? "chill");
+      sound.accent();
       audio.blip(880);
     }
   }

@@ -100,7 +100,11 @@ export class WrapMusic {
     if (!Ctx) return;
     try {
       this.ctx = new Ctx();
-      await this.ctx.resume();
+      // Browsers refuse to start the context before the player has
+      // interacted with the page. Keep it anyway, and resume it on the
+      // first tap — throwing it away here is what used to leave the wrap
+      // silent.
+      await this.ctx.resume().catch(() => undefined);
     } catch {
       this.ctx = null;
       return;
@@ -172,32 +176,47 @@ export class WrapMusic {
     if (ctx && this.master) {
       this.master.gain.cancelScheduledValues(ctx.currentTime);
       this.master.gain.setValueAtTime(this.master.gain.value, ctx.currentTime);
-      this.master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.5);
+      this.master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.35);
     }
     if (this.timer !== null) {
       window.clearInterval(this.timer);
       this.timer = null;
     }
-    window.setTimeout(() => {
-      for (const osc of this.padOsc) {
-        try {
-          osc.stop();
-          osc.disconnect();
-        } catch {
-          /* already stopped */
-        }
-      }
-      this.padOsc = [];
+    // Stop the voices now, so a fast re-enable builds a clean graph rather
+    // than reusing one that is about to be closed.
+    for (const osc of this.padOsc) {
       try {
-        this.subOsc?.stop();
-        this.subOsc?.disconnect();
+        osc.stop();
+        osc.disconnect();
       } catch {
         /* already stopped */
       }
-      this.subOsc = null;
-      this.ctx?.close().catch(() => undefined);
-      this.ctx = null;
-    }, 620);
+    }
+    this.padOsc = [];
+    try {
+      this.subOsc?.stop();
+      this.subOsc?.disconnect();
+    } catch {
+      /* already stopped */
+    }
+    this.subOsc = null;
+    this.padGain = null;
+    this.subGain = null;
+    this.drumBus = null;
+    this.ctx?.close().catch(() => undefined);
+    this.ctx = null;
+    this.master = null;
+    this.musicBus = null;
+    this.reverbIn = null;
+  }
+
+  /**
+   * Resume a context the browser suspended because the player had not
+   * interacted with the page yet. Safe to call as often as you like.
+   */
+  async resume(): Promise<void> {
+    if (!this.ctx || this.ctx.state === "running") return;
+    await this.ctx.resume().catch(() => undefined);
   }
 
   /** Switch the soundtrack to a new mood, without a gap. */

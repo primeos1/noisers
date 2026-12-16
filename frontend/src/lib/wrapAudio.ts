@@ -34,13 +34,26 @@ export class WrapAudio {
     return this.enabled;
   }
 
+  /**
+   * Resume a context the browser suspended because the player had not
+   * interacted with the page yet. Safe to call as often as you like.
+   */
+  async resume(): Promise<void> {
+    if (!this.ctx || this.ctx.state === "running") return;
+    await this.ctx.resume().catch(() => undefined);
+  }
+
   async enable(): Promise<void> {
     if (this.enabled) return;
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
     try {
       this.ctx = new Ctx();
-      await this.ctx.resume();
+      // Browsers refuse to start the context before the player has
+      // interacted with the page. Keep the context anyway — throwing it
+      // away here is what used to leave the wrap silent — and resume it
+      // on the first tap.
+      await this.ctx.resume().catch(() => undefined);
     } catch {
       this.ctx = null;
       return;
@@ -83,22 +96,16 @@ export class WrapAudio {
 
   disable(): void {
     this.enabled = false;
-    const ctx = this.ctx;
-    if (ctx && this.master) {
-      this.master.gain.cancelScheduledValues(ctx.currentTime);
-      this.master.gain.setValueAtTime(this.master.gain.value, ctx.currentTime);
-      this.master.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.35);
-    }
-    // Give the fade time to finish before tearing the graph down.
-    window.setTimeout(() => {
-      this.crowdSource?.stop();
-      this.crowdSource?.disconnect();
-      this.ctx?.close().catch(() => undefined);
-      this.ctx = null;
-      this.master = null;
-      this.crowd = null;
-      this.crowdSource = null;
-    }, 420);
+    // Tear the graph down now, not on a timer: a timer leaves the old
+    // context alive for a moment, and a fast re-enable would build on the
+    // context that is about to be closed.
+    this.crowdSource?.stop();
+    this.crowdSource?.disconnect();
+    this.ctx?.close().catch(() => undefined);
+    this.ctx = null;
+    this.master = null;
+    this.crowd = null;
+    this.crowdSource = null;
   }
 
   /** A short swell, as if the crowd noticed something. */

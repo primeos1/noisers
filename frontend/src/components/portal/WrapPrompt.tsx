@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { buildWrap, type Wrap } from "../../lib/wrap";
 import { wrapAudio } from "../../lib/wrapAudio";
-import { wrapMusic } from "../../lib/wrapMusic";
+import { wrapSound } from "../../lib/wrapSound";
 import type { Player } from "../../lib/clubData";
 import type { MatchDayEvent } from "../../lib/matchDay";
 import type { CardRecord } from "../../lib/cards";
@@ -56,9 +56,36 @@ export default function WrapPrompt({
 function PromptBody({ wrap, onOpen, onClose }: { wrap: Wrap; onOpen: () => void; onClose: () => void }) {
   const { player, tier, archetype, stats, relations } = wrap;
   const first = player.name.split(" ")[0];
-  const [soundOn, setSoundOn] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
   const audio = useMemo(() => wrapAudio(), []);
-  const music = useMemo(() => wrapMusic(), []);
+  const sound = useMemo(() => wrapSound(), []);
+
+  // The switch is shared with the deck, so read it back rather than
+  // keeping a second copy of the state.
+  useEffect(() => {
+    const sync = () => setSoundOn(sound.on);
+    sync();
+    window.addEventListener("noisers-wrap-sound", sync);
+    return () => window.removeEventListener("noisers-wrap-sound", sync);
+  }, [sound]);
+
+  // The sound is on from the start. The browser holds the audio context
+  // until the player interacts, so the first tap resumes it.
+  useEffect(() => {
+    void sound.start();
+  }, [sound]);
+
+  useEffect(() => {
+    const resume = () => {
+      void sound.resume();
+    };
+    window.addEventListener("pointerdown", resume, { once: true });
+    window.addEventListener("keydown", resume, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", resume);
+      window.removeEventListener("keydown", resume);
+    };
+  }, [sound]);
 
   const style = {
     "--wrap-metal": tier.metal,
@@ -78,19 +105,11 @@ function PromptBody({ wrap, onOpen, onClose }: { wrap: Wrap; onOpen: () => void;
   );
 
   async function toggleSound() {
-    if (soundOn) {
-      audio.disable();
-      music.disable();
-      setSoundOn(false);
-      return;
-    }
-    await audio.toggle();
-    await music.enable();
-    const on = audio.on && music.on;
+    const on = await sound.toggle();
     setSoundOn(on);
     if (on) {
-      music.setMood("reveal");
-      music.accent();
+      sound.mood("reveal");
+      sound.accent();
       audio.blip(880);
     }
   }
