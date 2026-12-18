@@ -18,5 +18,21 @@
         "EXPO_PUBLIC_API_URL": "https://api.noisersfc.com/api"
       }
     }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "appleId": "webdevadetayo@gmail.com",
+        "ascApiKeyPath": "AuthKey_59BCJHW9J8.p8",
+        "ascApiKeyId": "59BCJHW9J8",
+        "ascApiKeyIssuerId": "cef63c10-7dd3-44d2-b1a0-221e2620f214",
+        "appleTeamId": "93UA6A7A3C",
+        "bundleIdentifier": "com.noisersfc.app",
+        "appName": "Noisers FC",
+        "sku": "NOISERSFC",
+        "companyName": "Noisers FC",
+        "language": "en-US"
+      }
+    }
   }
 }
