@@ -8,8 +8,8 @@ import { EMPTY_VALE, potwWinsLabel, useTeamOfWeek, useValeContent } from "../lib
 import { sortEvents } from "../lib/derive";
 import type { MatchDayAwards, Player, TeamOfWeekPick } from "../lib/types";
 import { Avatar, CardPips, Chips, Empty, ErrorBanner, PageTitle, Screen, SectionHeader, Txt, text } from "../components/ui";
-import { CoverFlow, Glass, Reveal, Skeleton, Tilt } from "../components/depth";
-import { CardFace, HoloCard } from "../components/PlayerCard";
+import { Glass, Reveal, Skeleton, Tilt } from "../components/depth";
+import { HoloCard } from "../components/PlayerCard";
 import { colors, fonts, foil, radius, shadow, space } from "../theme";
 
 // The Vale — the public awards page (frontend/src/pages/TheVale.tsx): the
@@ -147,6 +147,57 @@ function MatchDayCard({ day, find }: { day: MatchDayAwards; find: (id: number) =
 /** "Week 3" — every two match days make a week. */
 const weekLabel = (week?: number) => (week ? `Week ${week}` : null);
 
+/** The same pitch formation as the web Vale: two up, a one, two, keeper. */
+const SHAPE: ("FWD" | "MID" | "DEF" | "GK")[][] = [["FWD", "FWD"], ["MID"], ["DEF", "DEF"], ["GK"]];
+
+/**
+ * The week's six laid out on a pitch in the web view's field formation —
+ * two forwards on the top row, the midfielder below, the back two and then
+ * the keeper, with the player of the week crowned.
+ */
+function LineupPitch({ lineup, starId }: { lineup: { pick: TeamOfWeekPick; player: Player }[]; starId?: number }) {
+  const rows = SHAPE.map((row) =>
+    row.map((pos) => ({
+      pos,
+      slot: lineup.find(({ pick }) => pick.position === pos),
+    })),
+  );
+  return (
+    <View style={styles.pitch} accessibilityRole="image" accessibilityLabel="Team of the week on the pitch in formation">
+      {/* halfway line */}
+      <View pointerEvents="none" style={styles.pitchLine} />
+      {/* centre circle */}
+      <View pointerEvents="none" style={styles.pitchCircle} />
+      {rows.map((row, r) => (
+        <View key={r} style={styles.pitchRow}>
+          {row.map(({ pos, slot }, i) => {
+            if (!slot) return null;
+            const { pick, player: p } = slot;
+            const crowned = p.id === starId;
+            return (
+              <Tilt
+                key={p.id}
+                onPress={() => router.push(`/player/${p.id}`)}
+                accessibilityLabel={`${pos}: ${p.name}${crowned ? ", player of the week" : ""}, ${pickLine(pick)}`}
+                containerStyle={styles.pitchSlot}
+              >
+                {crowned ? <MaterialCommunityIcons name="crown" size={24} color="#f2d48a" style={styles.pitchCrown} pointerEvents="none" /> : null}
+                <Avatar player={p} size={64} rounded={32} ring={crowned ? "#f2d48a" : colors.justice} />
+                <Txt style={styles.pitchName} numberOfLines={1}>
+                  {p.name}
+                </Txt>
+                <Txt style={styles.pitchPos} numberOfLines={2}>
+                  {pos} · {pickLine(pick)}
+                </Txt>
+              </Tilt>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function ValeScreen() {
   const { players, events, refresh } = useClub();
   const { content, loading, error, reload } = useValeContent();
@@ -216,19 +267,7 @@ export default function ValeScreen() {
             </Txt>
           </Glass>
           {lineup.length > 0 ? (
-            <CoverFlow
-              data={lineup}
-              itemWidth={170}
-              keyOf={({ player }) => player.id}
-              renderItem={({ pick, player: p }) => (
-                <Tilt onPress={() => router.push(`/player/${p.id}`)} accessibilityLabel={`${pick.position}: ${p.name}, ${pickLine(pick)}`}>
-                  <CardFace player={p} width={170} />
-                  <Txt style={[text.small, styles.pickLine]} numberOfLines={1}>
-                    {pick.position} · {pickLine(pick)}
-                  </Txt>
-                </Tilt>
-              )}
-            />
+            <LineupPitch lineup={lineup} starId={potwPlayer?.id} />
           ) : null}
           {(team.matchDays ?? []).map((day) => (
             <MatchDayCard key={day.id} day={day} find={find} />
@@ -361,7 +400,35 @@ const styles = StyleSheet.create({
   teamHead: { padding: space.lg },
   teamTitle: { fontFamily: fonts.displayHeavy, fontSize: 32, lineHeight: 34, color: colors.paper },
   teamBody: { marginTop: 6, lineHeight: 20 },
-  pickLine: { marginTop: 8, textAlign: "center" },
+  // The pitch — mirrors the web Vale's .vw-pitch: teal mow stripes, halfway
+  // line and centre circle, with the six standing in formation.
+  pitch: {
+    marginTop: space.md,
+    paddingVertical: space.xl,
+    paddingHorizontal: space.sm,
+    borderWidth: 1,
+    borderColor: "rgba(47,158,138,0.45)",
+    borderRadius: radius.md,
+    backgroundColor: "#0c1f1b",
+    overflow: "hidden",
+  },
+  pitchLine: { position: "absolute", left: 0, right: 0, top: "50%", height: 1, backgroundColor: "rgba(246,246,243,0.1)" },
+  pitchCircle: {
+    position: "absolute",
+    alignSelf: "center",
+    top: "50%",
+    marginTop: -42,
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    borderWidth: 1,
+    borderColor: "rgba(246,246,243,0.1)",
+  },
+  pitchRow: { flexDirection: "row", justifyContent: "center", gap: space.xxl, marginBottom: space.lg },
+  pitchSlot: { width: 104, alignItems: "center" },
+  pitchCrown: { position: "absolute", top: -20, alignSelf: "center", textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 }, zIndex: 1 },
+  pitchName: { fontFamily: fonts.display, fontSize: 15, color: colors.paper, marginTop: space.sm, maxWidth: 104, textAlign: "center" },
+  pitchPos: { fontFamily: fonts.bodySemi, fontSize: 10, letterSpacing: 0.6, lineHeight: 14, color: colors.mist, marginTop: 2, maxWidth: 110, textAlign: "center" },
   dayCard: { padding: space.lg, marginTop: space.md, gap: space.sm },
   dayStar: { flexDirection: "row", alignItems: "center", gap: space.md, marginTop: 4 },
   dayStarName: { fontFamily: fonts.display, fontSize: 22, color: colors.paper },
