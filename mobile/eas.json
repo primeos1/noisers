@@ -22,6 +22,7 @@
   "submit": {
     "production": {
       "ios": {
+        "ascAppId": "6848885141",
         "appleId": "webdevadetayo@gmail.com",
         "ascApiKeyPath": "AuthKey_59BCJHW9J8.p8",
         "ascApiKeyId": "59BCJHW9J8",
