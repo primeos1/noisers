@@ -1,7 +1,8 @@
-// The floating tab bar: a glass pill that hovers above the home indicator,
-// with a lit slot that slides under the active tab. Icons fill in when
-// selected and the Matches tab carries a pulsing "Live" tag during a game.
-
+// The floating tab bar: a sharp glass pill that hovers above the home
+// indicator, with a gold-lit slot that slides under the active tab. Icons
+// fill in when selected and the Matches tab carries a pulsing "Live" tag
+// during a game. Everything is iOS-safe-area aware and matches the depth
+// layer of the rest of the app.
 import { useEffect, useState, type ComponentProps } from "react";
 import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming } from "react-native-reanimated";
@@ -17,11 +18,11 @@ import { colors, fonts, glass, radius, sheen, shadow, springs } from "../theme";
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 type IonName = keyof typeof Ionicons.glyphMap;
 
-export const TAB_BAR_HEIGHT = 64;
+export const TAB_BAR_HEIGHT = 68;
 /** Room tab screens leave at the bottom so content clears the floating bar. */
 export function useTabBarSpace() {
   const insets = useSafeAreaInsets();
-  return TAB_BAR_HEIGHT + Math.max(insets.bottom, 12) + 24;
+  return TAB_BAR_HEIGHT + Math.max(insets.bottom, 16) + 16;
 }
 
 const ICONS: Record<string, { on: IonName; off: IonName }> = {
@@ -46,8 +47,14 @@ export function TabBar({ state, descriptors, navigation, live }: TabBarProps & {
 
   const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
+  // A soft gold bloom behind the whole bar so it reads as one floating object.
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: Math.max(insets.bottom, 12) }]}>
+      <LinearGradient
+        colors={["rgba(212,169,58,0)", "rgba(212,169,58,0.16)", "rgba(212,169,58,0)"]}
+        style={styles.halo}
+        pointerEvents="none"
+      />
       <View style={styles.bar} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width - PAD * 2)}>
         <View style={styles.clip} pointerEvents="none">
           {Platform.OS === "ios" ? (
@@ -88,9 +95,10 @@ export function TabBar({ state, descriptors, navigation, live }: TabBarProps & {
               accessibilityState={{ selected: focused }}
               accessibilityLabel={route.name === "matches" && live ? `${label}, live match` : label}
               style={styles.tab}
+              hitSlop={10}
             >
               <View>
-                <Ionicons name={focused ? icon.on : icon.off} size={22} color={color} />
+                <Ionicons name={focused ? icon.on : icon.off} size={20} color={color} />
                 {route.name === "matches" && live ? <LiveTag /> : null}
               </View>
               <Txt style={[styles.label, { color }, focused && styles.labelOn]} numberOfLines={1}>
@@ -124,9 +132,17 @@ const PAD = 6;
 
 const styles = StyleSheet.create({
   wrap: { position: "absolute", left: 16, right: 16, alignItems: "center" },
+  halo: {
+    position: "absolute",
+    top: -14,
+    left: -24,
+    right: -24,
+    bottom: -14,
+    borderRadius: radius.pill + 24,
+  },
   bar: {
     width: "100%",
-    maxWidth: 520,
+    maxWidth: 560,
     height: TAB_BAR_HEIGHT,
     flexDirection: "row",
     paddingHorizontal: PAD,
@@ -136,12 +152,12 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   clip: { ...StyleSheet.absoluteFill, borderRadius: radius.pill, overflow: "hidden" },
-  solid: { backgroundColor: "rgba(15,20,36,0.96)" },
+  solid: { backgroundColor: "rgba(10,14,26,0.92)" },
   indicator: { position: "absolute", top: PAD, bottom: PAD, left: PAD, paddingHorizontal: 2 },
   indicatorFill: {
     flex: 1,
     borderRadius: radius.pill,
-    backgroundColor: "rgba(246,246,243,0.12)",
+    backgroundColor: "rgba(246,246,243,0.14)",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: glass.edge,
   },
@@ -155,12 +171,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: radius.pill,
     backgroundColor: colors.loss,
     borderWidth: 1.5,
     borderColor: colors.inkDeep,
+    ...shadow.glow(colors.loss),
   },
   liveDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.paper },
   liveText: { fontFamily: fonts.bodyBold, fontSize: 8, letterSpacing: 0.5, color: colors.paper },

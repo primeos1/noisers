@@ -3,7 +3,9 @@
 // version floats in 3D: it leans with the phone (gyroscope), follows your
 // finger when you drag it, catches a moving glare and holo sheen, and flips
 // over on tap to show the back.
-
+//
+// The design is deliberately sharp: hard foil edges, crisp typography and a
+// metallic sheen that tracks the light as the card moves.
 import { useEffect, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import Animated, {
@@ -27,7 +29,7 @@ import { colors, fonts, shadow } from "../theme";
 import { Txt } from "./ui";
 import { haptic } from "./depth";
 
-const crest = require("../../assets/brand/logo-white.png");
+const crest = require("../../assets/brand/crest.png");
 
 export type Tier = "gold" | "silver" | "bronze";
 
@@ -41,7 +43,7 @@ const tierFoil: Record<Tier, readonly [string, string, ...string[]]> = {
   bronze: ["#f2c4a0", "#b4703f", "#5e3519", "#d99a6c", "#8a5130"],
 };
 
-const tierInk: Record<Tier, string> = { gold: "#f2d27a", silver: "#e6eaf2", bronze: "#f0b98d" };
+const tierInk: Record<Tier, string> = { gold: "#141205", silver: "#0b0f16", bronze: "#100a06" };
 
 export function stockPhoto(id: number) {
   return `https://i.pravatar.cc/400?img=${(id % 70) + 1}`;

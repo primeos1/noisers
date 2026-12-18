@@ -1,20 +1,24 @@
-import { useState } from "react";
-import { Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Pressable, RefreshControl, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import Animated from "react-native-reanimated";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { resolveMediaUrl } from "../../lib/config";
+import { resolveMediaUrl, SITE_URL } from "../../lib/config";
 import { absenceLabel, currentAbsence, returnHint } from "../../lib/absences";
 import { Backdrop, haptic, useParallax } from "../../components/depth";
 import { HoloCard, stockPhoto } from "../../components/PlayerCard";
 import { useClub } from "../../lib/club";
 import { useAuth } from "../../lib/auth";
 import { cardCounts, cardDate, formatNaira, isKeeper, keepsCleanSheets, paymentStatus, playerGameLog, plural, positionLabel, savesLabel } from "../../lib/derive";
+import { playerInsights } from "../../../../frontend/src/lib/insights";
+import { buildWrap, wrapShareText } from "../../../../frontend/src/lib/wrap";
 import {
   CardPips,
+  Avatar,
+  Button,
   Empty,
   Figures,
   Group,
@@ -34,7 +38,7 @@ import { colors, fonts, glass, radius, space } from "../../theme";
 
 const HERO = 560;
 
-type Tab = "overview" | "games" | "form" | "fines";
+type Tab = "insights" | "overview" | "games" | "form" | "fines";
 
 function Line({ label, value, tone = colors.paper }: { label: string; value: string | number; tone?: string }) {
   return (
@@ -49,7 +53,7 @@ export default function PlayerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { players, cards, events, absences, loading, refresh, myShirt, setMyShirt } = useClub();
   const { status } = useAuth();
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("insights");
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(width * 0.62, 260);
@@ -57,6 +61,20 @@ export default function PlayerScreen() {
 
   const playerId = Number(id);
   const player = players.find((p) => p.id === playerId);
+  const portalInsights = useMemo(() => {
+    if (!player) return null;
+    const adapt = (p: typeof player) => ({ ...p, photo: resolveMediaUrl(p.photoUrl) ?? stockPhoto(p.id), saves: p.saves ?? 0 });
+    const squad = players.map((p) => adapt(p));
+    const me = adapt(player);
+    const playerInsightsData = playerInsights(me as never, squad as never, events as never);
+    const wrapData = buildWrap(
+      me as never,
+      squad as never,
+      events as never,
+      cards.map((c) => ({ id: String(c.id), playerId: c.playerId, type: c.type, reason: c.reason ?? "", fine: c.fineAmount, amountPaid: c.amountPaid, paid: c.paid, date: cardDate(c) })) as never,
+    );
+    return { insights: playerInsightsData, wrap: wrapData };
+  }, [player, players, events, cards]);
 
   if (!player) {
     return (
@@ -79,6 +97,7 @@ export default function PlayerScreen() {
   // Your own profile, or anyone's for the committee.
   const canEdit = isMe || status === "signedIn";
   const form = finished.slice(0, 10);
+  const { insights, wrap } = portalInsights!;
   const firstName = player.name.split(" ")[0];
 
   const backRows = [
@@ -153,6 +172,12 @@ export default function PlayerScreen() {
                 <Txt style={[text.semi, styles.meText]}>Edit profile</Txt>
               </Pressable>
             ) : null}
+            {isMe ? (
+              <Pressable onPress={() => router.push(`/wrap/${playerId}`)} accessibilityRole="button" style={styles.meButton}>
+                <Ionicons name="albums-outline" size={15} color={colors.paperDim} />
+                <Txt style={[text.semi, styles.meText]}>My wrap</Txt>
+              </Pressable>
+            ) : null}
             <Pressable
               onPress={() => {
                 haptic.success();
@@ -196,12 +221,37 @@ export default function PlayerScreen() {
         value={tab}
         onChange={setTab}
         options={[
+          { value: "insights", label: "Insights" },
           { value: "overview", label: "Overview" },
           { value: "games", label: "Games" },
           { value: "form", label: "Form" },
           { value: "fines", label: "Fines" },
         ]}
       />
+
+      {tab === "insights" ? (
+        <>
+          <Figures items={[
+            { label: "Rating rank", value: `${insights.rank.rating} / ${insights.squadSize}`, tone: colors.goldBright },
+            { label: "Win rate", value: insights.winRate == null ? "–" : `${Math.round(insights.winRate * 100)}%`, tone: colors.win },
+            { label: "Peak rating", value: insights.peakRating.toFixed(2), tone: colors.draw },
+          ]} />
+          <Group title="Your streaks">
+            <Line label="Current unbeaten run" value={plural(insights.unbeatenRun, "game")} />
+            <Line label="Current winning run" value={plural(insights.winRun, "game")} tone={colors.win} />
+            <Line label="Longest winning run" value={plural(insights.longestWinRun, "game")} />
+            <Line label="Scoring match days" value={plural(insights.scoringRun, "day")} tone={colors.win} />
+            <Line label="Games without a card" value={plural(insights.bookingFreeGames, "game")} />
+          </Group>
+          {insights.bestDay ? <Group title="Best match day"><Line label={insights.bestDay.event.title} value={`${insights.bestDay.goals} goals · ${insights.bestDay.assists} assists`} tone={colors.goldBright} /></Group> : null}
+          {insights.bestPartner ? <Group title="Best partner"><Row onPress={() => router.push(`/player/${insights.bestPartner!.player.id}`)}><Avatar player={players.find((p) => p.id === insights.bestPartner!.player.id)!} /><Txt style={[text.semi, styles.flex]}>{insights.bestPartner.player.name}</Txt><Txt style={text.small}>{insights.bestPartner.wins}/{insights.bestPartner.games} wins</Txt></Row></Group> : null}
+          {insights.connection ? <Group title="Goal connection"><Line label={`Linked with ${insights.connection.player.name}`} value={plural(insights.connection.count, "goal")} tone={colors.win} /></Group> : null}
+          {insights.nemesis ? <Group title="Your nemesis"><Line label={`${insights.nemesis.player.name} beat you`} value={plural(insights.nemesis.losses, "time")} tone={colors.loss} /></Group> : null}
+          <Group title="Next milestones">{insights.milestones.map((m) => <Line key={m.label} label={m.label} value={`${m.current} / ${m.target}`} />)}</Group>
+          <Group title="Badges">{insights.badges.map((b) => <Line key={b.id} label={b.title} value={b.earned ? "Unlocked" : "Still to come"} tone={b.earned ? colors.goldBright : colors.mist} />)}</Group>
+          {isMe ? <Button label="Share season wrap" icon="share-outline" onPress={() => void Share.share({ title: `${player.name}'s Noisers Wrap`, message: `${wrapShareText(wrap)} ${SITE_URL}/wrap/${playerId}`, url: `${SITE_URL}/wrap/${playerId}` })} /> : null}
+        </>
+      ) : null}
 
       {tab === "overview" ? (
         <>
@@ -231,7 +281,7 @@ export default function PlayerScreen() {
 
       {tab === "games" ? (
         matchDays.length === 0 ? (
-          <Empty>{`${firstName} hasn't played a match day yet.`}</Empty>
+          <Empty>{`${firstName} has not played a match day yet.`}</Empty>
         ) : (
           matchDays.map((m) => (
             <Group
@@ -271,7 +321,7 @@ export default function PlayerScreen() {
 
       {tab === "form" ? (
         form.length === 0 ? (
-          <Empty>No finished games yet, so there's no form to show.</Empty>
+          <Empty>No finished games yet, so there is no form to show.</Empty>
         ) : (
           <>
             <View style={styles.formCard}>

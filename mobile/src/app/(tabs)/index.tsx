@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useClub } from "../../lib/club";
 import { useAuth } from "../../lib/auth";
 import { useNoisers, useValeContent, KIND_ACCENT, potwWinsLabel, timeAgo } from "../../lib/content";
@@ -12,7 +13,7 @@ import { cardCounts, eventGoals, eventParticipants, formatNaira, participantName
 import { resolveMediaUrl } from "../../lib/config";
 import type { MatchDayEvent, MatchDayGame, ParticipantId, Player, Story } from "../../lib/types";
 import { Avatar, Button, ErrorBanner, LiveTag, Pill, ResultChip, Screen, SectionHeader, Txt, text } from "../../components/ui";
-import { CoverFlow, FlipNumber, Glass, PulseRing, Reveal, Skeleton, Tilt, haptic } from "../../components/depth";
+import { CoverFlow, FlipNumber, Glass, Halo, PulseRing, Reveal, Skeleton, Tilt, haptic } from "../../components/depth";
 import { CardFace, HoloCard } from "../../components/PlayerCard";
 import { colors, fonts, foil, glass, radius, shadow, space } from "../../theme";
 
@@ -29,7 +30,10 @@ function Header({ me }: { me: Player | undefined }) {
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   return (
     <View style={styles.header}>
-      <Image source={crest} style={styles.crest} contentFit="contain" accessibilityIgnoresInvertColors />
+      <View style={styles.crestWrap}>
+        <LinearGradient colors={["rgba(212,169,58,0.35)", "rgba(212,169,58,0)"]} style={styles.crestGlow} />
+        <Image source={crest} style={styles.crest} contentFit="contain" accessibilityIgnoresInvertColors />
+      </View>
       <View style={styles.flex}>
         <Txt style={text.eyebrow}>{today}</Txt>
         <Txt style={styles.hello} accessibilityRole="header" numberOfLines={1}>
@@ -38,8 +42,10 @@ function Header({ me }: { me: Player | undefined }) {
         </Txt>
       </View>
       {me ? (
-        <Pressable onPress={() => router.push(`/player/${me.id}`)} accessibilityRole="button" accessibilityLabel="Open your profile" hitSlop={6}>
-          <Avatar player={me} size={42} ring={colors.gold} />
+        <Pressable onPress={() => router.push(`/player/${me.id}`)} accessibilityRole="button" accessibilityLabel="Open your profile" hitSlop={10}>
+          <View style={styles.avatarRing}>
+            <Avatar player={me} size={40} ring={colors.gold} />
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -52,34 +58,39 @@ function LiveCard({ event }: { event: MatchDayEvent }) {
   const game = event.games.find((g) => g.status === "live") ?? event.games.at(-1);
   return (
     <Reveal>
-      <Tilt onPress={() => router.push(`/match/${event.id}`)} accessibilityLabel={`${event.title} is live. Open the match sheet`} style={[styles.live, shadow.glow(colors.loss)]}>
-        <LinearGradient colors={["rgba(194,59,107,0.35)", "rgba(19,26,43,0.9)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-        <PulseRing rounded={radius.xl} />
-        <View style={styles.liveTop}>
-          <LiveTag />
-          <Txt style={text.small} numberOfLines={1}>
-            {[event.title, event.venue].filter(Boolean).join(" · ")}
-          </Txt>
-        </View>
-        {game ? (
-          <View style={styles.liveScore}>
-            <Txt style={styles.liveTeam} numberOfLines={2}>
-              {game.teams[0].name}
-            </Txt>
-            <View style={styles.liveDigits}>
-              <FlipNumber value={scoreOf(game, 0)} style={styles.liveDigit} />
-              <Txt style={styles.liveColon}>:</Txt>
-              <FlipNumber value={scoreOf(game, 1)} style={styles.liveDigit} />
-            </View>
-            <Txt style={[styles.liveTeam, styles.right]} numberOfLines={2}>
-              {game.teams[1].name}
+      <Halo color={colors.glowCrimson} size={1.4}>
+        <Tilt onPress={() => router.push(`/match/${event.id}`)} accessibilityLabel={`${event.title} is live. Open the match sheet`} style={[styles.live, shadow.glow(colors.loss)]}>
+          <LinearGradient colors={["rgba(194,59,107,0.32)", "rgba(19,26,43,0.92)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+          <PulseRing rounded={radius.xl} />
+          <View style={styles.liveTop}>
+            <LiveTag />
+            <Txt style={[text.small, styles.flex]} numberOfLines={1}>
+              {[event.title, event.venue].filter(Boolean).join(" · ")}
             </Txt>
           </View>
-        ) : (
-          <Txt style={[text.dim, styles.liveWait]}>Teams are being picked. First game soon.</Txt>
-        )}
-        <Txt style={[text.small, styles.center]}>Game {event.games.length || 1} · tap for the full match sheet</Txt>
-      </Tilt>
+          {game ? (
+            <View style={styles.liveScore}>
+              <Txt style={styles.liveTeam} numberOfLines={2}>
+                {game.teams[0].name}
+              </Txt>
+              <View style={styles.liveDigits}>
+                <FlipNumber value={scoreOf(game, 0)} style={styles.liveDigit} />
+                <Txt style={styles.liveColon}>:</Txt>
+                <FlipNumber value={scoreOf(game, 1)} style={styles.liveDigit} />
+              </View>
+              <Txt style={[styles.liveTeam, styles.right]} numberOfLines={2}>
+                {game.teams[1].name}
+              </Txt>
+            </View>
+          ) : (
+            <Txt style={[text.dim, styles.liveWait]}>Teams are being picked. First game soon.</Txt>
+          )}
+          <View style={styles.liveFoot}>
+            <Txt style={text.small}>Game {event.games.length || 1} · tap for the full match sheet</Txt>
+            <Ionicons name="arrow-forward" size={14} color={colors.paper} />
+          </View>
+        </Tilt>
+      </Halo>
     </Reveal>
   );
 }
@@ -324,33 +335,49 @@ function PlayerOfTheWeek({ players }: { players: Player[] }) {
   return (
     <Reveal index={3}>
       <SectionHeader title="The Vale" action="Awards" onAction={() => router.push("/vale")} />
-      <Tilt onPress={() => router.push("/vale")} accessibilityLabel={`Player of the week: ${potw.name}. Open The Vale`} style={[styles.potw, shadow.glow(colors.gold)]}>
-        <LinearGradient colors={foil} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.potwFrame}>
-          <View style={styles.potwInner}>
-            <Image source={{ uri: resolveMediaUrl(potw.photoUrl) ?? `https://i.pravatar.cc/400?img=${(potw.id % 70) + 1}` }} style={styles.potwPhoto} contentFit="cover" contentPosition="top" />
-            <LinearGradient colors={["rgba(10,14,26,0)", "rgba(10,14,26,0.85)", colors.ink]} locations={[0, 0.55, 1]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
-            <MaterialCommunityIcons name="crown" size={46} color={colors.goldBright} style={styles.potwCrown} />
-            <View style={styles.potwText}>
-              <View style={styles.potwBadge}>
-                <Ionicons name="trophy" size={12} color={colors.ink} />
-                <Txt style={styles.potwBadgeText}>Player of the week</Txt>
-              </View>
-              {content.playerOfTheWeek.timesWon > 0 ? <Txt style={styles.potwWins}>{potwWinsLabel(content.playerOfTheWeek.timesWon)}</Txt> : null}
-              <Txt style={styles.potwName} numberOfLines={2}>
-                {potw.name}
-              </Txt>
-              {content.playerOfTheWeek.weekRating ? <Txt style={styles.potwRating}>{content.playerOfTheWeek.weekRating.toFixed(1)}</Txt> : null}
-              {content.playerOfTheWeek.note ? (
-                <Txt style={[text.small, styles.potwNote]} numberOfLines={3}>
-                  {content.playerOfTheWeek.note}
+      <Halo color={colors.glowGold} size={1.1}>
+        <Tilt onPress={() => router.push("/vale")} accessibilityLabel={`Player of the week: ${potw.name}. Open The Vale`} style={[styles.potw, shadow.glow(colors.gold)]}>
+          <LinearGradient colors={foil} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.potwFrame}>
+            <View style={styles.potwInner}>
+              <Image source={{ uri: resolveMediaUrl(potw.photoUrl) ?? `https://i.pravatar.cc/400?img=${(potw.id % 70) + 1}` }} style={styles.potwPhoto} contentFit="cover" contentPosition="top" />
+              <LinearGradient colors={["rgba(10,14,26,0)", "rgba(10,14,26,0.85)", colors.ink]} locations={[0, 0.55, 1]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
+              <FloatingCrown />
+              <View style={styles.potwText}>
+                <View style={styles.potwBadge}>
+                  <Ionicons name="trophy" size={12} color={colors.ink} />
+                  <Txt style={styles.potwBadgeText}>Player of the week</Txt>
+                </View>
+                {content.playerOfTheWeek.timesWon > 0 ? <Txt style={styles.potwWins}>{potwWinsLabel(content.playerOfTheWeek.timesWon)}</Txt> : null}
+                <Txt style={styles.potwName} numberOfLines={2}>
+                  {potw.name}
                 </Txt>
-              ) : null}
+                {content.playerOfTheWeek.weekRating ? <Txt style={styles.potwRating}>{content.playerOfTheWeek.weekRating.toFixed(1)}</Txt> : null}
+                {content.playerOfTheWeek.note ? (
+                  <Txt style={[text.small, styles.potwNote]} numberOfLines={3}>
+                    {content.playerOfTheWeek.note}
+                  </Txt>
+                ) : null}
+              </View>
             </View>
-          </View>
-        </LinearGradient>
-      </Tilt>
+          </LinearGradient>
+        </Tilt>
+      </Halo>
     </Reveal>
   );
+}
+
+/** The crown above the player of the week slowly turns and bobs. */
+function FloatingCrown() {
+  const reduced = useReducedMotion();
+  const t = useSharedValue(0);
+  useEffect(() => {
+    if (reduced) return;
+    t.set(withRepeat(withSequence(withTiming(1, { duration: 2600, easing: undefined }), withTiming(0, { duration: 0 })), -1, true));
+  }, [t, reduced]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${-12 + t.value * 4}deg` }, { translateY: -t.value * 5 }],
+  }));
+  return <Animated.View style={[styles.potwCrown, style]} pointerEvents="none" collapsable={false}><MaterialCommunityIcons name="crown" size={46} color={colors.goldBright} /></Animated.View>;
 }
 
 // ---- Noisers ---------------------------------------------------------------
@@ -510,8 +537,11 @@ const styles = StyleSheet.create({
   gapTiny: { marginTop: 4 },
 
   header: { flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.xl },
-  crest: { width: 44, height: 44 },
+  crestWrap: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
+  crestGlow: { position: "absolute", width: 70, height: 70, borderRadius: 35 },
+  crest: { width: 42, height: 42 },
   hello: { fontFamily: fonts.displayHeavy, fontSize: 30, lineHeight: 32, color: colors.paper, marginTop: 2 },
+  avatarRing: { borderRadius: 24, borderWidth: 1, borderColor: "rgba(212,169,58,0.35)", padding: 2 },
 
   live: { borderRadius: radius.xl, padding: space.lg, marginBottom: space.xl, overflow: "hidden", backgroundColor: colors.inkRaised },
   liveTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
@@ -521,6 +551,7 @@ const styles = StyleSheet.create({
   liveDigit: { fontFamily: fonts.displayHeavy, fontSize: 64, lineHeight: 68, color: colors.paper, fontVariant: ["tabular-nums"], textShadowColor: "rgba(255,111,159,0.6)", textShadowRadius: 18 },
   liveColon: { fontFamily: fonts.displayHeavy, fontSize: 44, color: "rgba(246,246,243,0.35)" },
   liveWait: { marginVertical: space.lg, textAlign: "center" },
+  liveFoot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
 
   mine: { flexDirection: "row", gap: space.lg, padding: space.lg, marginBottom: space.xl, alignItems: "center" },
   mineSide: { flex: 1, minWidth: 0 },
@@ -573,7 +604,7 @@ const styles = StyleSheet.create({
   sheetLinkText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.ink },
 
   potwSkeleton: { height: 190, marginBottom: space.xl, borderRadius: radius.lg },
-  potw: { marginBottom: space.xl, borderRadius: radius.lg },
+  potw: { marginBottom: space.xl, borderRadius: radius.lg, overflow: "hidden" },
   potwFrame: { borderRadius: radius.lg, padding: 2 },
   potwInner: { height: 200, borderRadius: radius.lg - 2, overflow: "hidden", backgroundColor: colors.ink },
   potwPhoto: { position: "absolute", left: 0, top: 0, bottom: 0, width: "55%" },
@@ -582,7 +613,7 @@ const styles = StyleSheet.create({
   potwBadgeText: { fontFamily: fonts.bodyBold, fontSize: 10, color: colors.ink, letterSpacing: 0.6, textTransform: "uppercase" },
   potwWins: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.goldBright, marginTop: 4 },
   // Sits on the player's head — the photo is pinned to the top, so the head is near the top centre.
-  potwCrown: { position: "absolute", top: 2, left: "27.5%", marginLeft: -23, transform: [{ rotate: "-12deg" }], textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
+  potwCrown: { position: "absolute", top: 2, left: "27.5%", marginLeft: -23, textShadowColor: "rgba(0,0,0,0.6)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   potwName: { fontFamily: fonts.displayHeavy, fontSize: 30, lineHeight: 30, color: colors.paper, textAlign: "right", marginTop: 8 },
   potwRating: { fontFamily: fonts.displayHeavy, fontSize: 40, lineHeight: 42, color: colors.goldBright },
   potwNote: { textAlign: "right", color: colors.paperDim, lineHeight: 16 },

@@ -2,7 +2,13 @@
 // frontend/src/components/portal/ui.tsx: grouped glass lists, a sliding
 // segmented control, result chips, referee-card pips and the rating meter.
 // Each screen sits on the floodlit Backdrop from ./depth.
-
+//
+// Design system notes:
+//   • Every surface is glass.surface over the ink backdrop with a hairline
+//     inkLine edge and a top-lit sheen.
+//   • Inter for body/UI, Big Shoulders Display for headlines and numerals.
+//   • Pressed states are transforms/opacity only — never layout-shifting.
+//   • Touch targets are ≥44pt with expanded hit areas where the visual is small.
 import { Children, useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -176,7 +182,7 @@ export function Row({
   const body = (
     <>
       {children}
-      {chevron ? <Ionicons name="chevron-forward" size={16} color={colors.mist} /> : null}
+      {chevron ? <Ionicons name="chevron-forward" size={14} color={colors.paperDim} /> : null}
     </>
   );
   if (!onPress) return <View style={[styles.row, style]}>{body}</View>;
@@ -187,6 +193,7 @@ export function Row({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null, style]}
+      hitSlop={8}
     >
       {body}
     </Pressable>
@@ -291,6 +298,7 @@ export function Chips<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ selected: active }}
             style={[styles.filterChip, active ? styles.filterChipActive : null]}
+            hitSlop={6}
           >
             {o.tone ? <View style={[styles.filterDot, { backgroundColor: o.tone }]} /> : null}
             <Txt style={[styles.filterChipText, active ? styles.filterChipTextActive : null]}>{o.label}</Txt>
@@ -403,7 +411,7 @@ export function Bar({ value, max, tone = colors.paper, thick = false }: { value:
 export function Empty({ children, action, icon }: { children: ReactNode; action?: ReactNode; icon?: IconName }) {
   return (
     <View style={styles.empty}>
-      {icon ? <Ionicons name={icon} size={30} color={colors.mist} style={styles.emptyIcon} /> : null}
+      {icon ? <Ionicons name={icon} size={34} color={colors.mist} style={styles.emptyIcon} /> : null}
       {typeof children === "string" ? <Txt style={styles.emptyText}>{children}</Txt> : children}
       {action ? <View style={styles.emptyAction}>{action}</View> : null}
     </View>
@@ -464,11 +472,12 @@ export function Button({
       disabled={disabled || busy}
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || busy, busy }}
+      hitSlop={8}
     >
       <Animated.View
         style={[
           styles.button,
-          variant === "primary" ? styles.buttonPrimary : variant === "gold" ? styles.buttonGold : styles.buttonSecondary,
+          variant === "primary" ? styles.buttonPrimary : variant === "gold" ? styles.buttonGold : variant === "danger" ? styles.buttonDanger : styles.buttonSecondary,
           disabled ? styles.buttonDisabled : null,
           press,
         ]}
@@ -531,6 +540,8 @@ const styles = StyleSheet.create({
   txt: { fontFamily: fonts.body, color: colors.paper },
   flex: { flex: 1, minWidth: 0 },
   screen: { flex: 1, backgroundColor: colors.ink },
+  // A little more bottom room so content clears the floating tab bar on phones
+  // with a short home indicator.
   screenContent: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: 64 },
   sheen: { position: "absolute", top: 0, left: 0, right: 0, height: 70 },
 
@@ -550,7 +561,7 @@ const styles = StyleSheet.create({
   groupTitle: { ...StyleSheet.flatten(text.eyebrow) },
   groupAside: { fontSize: 12, color: colors.mist },
   groupBody: { backgroundColor: glass.surface, borderRadius: radius.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edge },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.07)", marginLeft: space.lg },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.06)", marginLeft: space.lg },
 
   row: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   rowPressed: { backgroundColor: glass.pressed },
@@ -569,7 +580,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   figure: { flex: 1, alignItems: "center", paddingHorizontal: 4 },
-  figureDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: "rgba(255,255,255,0.08)" },
+  figureDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: "rgba(255,255,255,0.06)" },
   figureValue: { fontFamily: fonts.displayHeavy, fontSize: 34, lineHeight: 36, fontVariant: ["tabular-nums"] },
   figureLabel: { marginTop: 4, fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: colors.mist, textAlign: "center" },
 
@@ -620,9 +631,10 @@ const styles = StyleSheet.create({
   errorText: { flex: 1, fontSize: 13, color: colors.paperDim, lineHeight: 18 },
   errorRetry: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.paper },
 
-  button: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, borderRadius: radius.pill, paddingHorizontal: space.xl, overflow: "hidden" },
+  button: { minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, borderRadius: radius.pill, paddingHorizontal: space.xl, overflow: "hidden" },
   buttonPrimary: { backgroundColor: colors.paper },
   buttonGold: { backgroundColor: colors.gold },
+  buttonDanger: { backgroundColor: colors.loss },
   buttonSecondary: { backgroundColor: glass.raised, borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edgeBright },
   buttonDisabled: { opacity: 0.45 },
   buttonText: { fontFamily: fonts.bodySemi, fontSize: 15 },

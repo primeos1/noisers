@@ -113,6 +113,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         {/* Full-bleed heroes: the back button floats over the photo. */}
         <Stack.Screen name="player/[id]" options={heroHeader} />
+        <Stack.Screen name="wrap/[id]" options={{ title: "Your wrap" }} />
         <Stack.Screen name="match/[id]" options={heroHeader} />
         <Stack.Screen name="profile" options={{ title: "Edit profile", presentation: "modal" }} />
         <Stack.Screen name="vale" options={heroHeader} />
@@ -120,9 +121,11 @@ function RootNavigator() {
         <Stack.Screen name="noisers/[id]" options={heroHeader} />
         <Stack.Screen name="highlights" options={heroHeader} />
         <Stack.Screen name="executives" options={heroHeader} />
+        <Stack.Screen name="league" options={{ title: "The League" }} />
         <Stack.Protected guard={status === "signedIn"}>
           {/* Committee tools — the same sections as the web admin. */}
           <Stack.Screen name="admin/matchday" options={{ title: "Match Day" }} />
+          <Stack.Screen name="admin/league" options={{ title: "League" }} />
           <Stack.Screen name="admin/squad" options={{ title: "Squad" }} />
           <Stack.Screen name="admin/player" options={{ title: "Player", presentation: "modal" }} />
           <Stack.Screen name="admin/matches" options={{ title: "Matches" }} />

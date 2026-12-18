@@ -1,9 +1,10 @@
-// The depth layer: the floodlit backdrop behind every screen, glass
-// surfaces, cards that tilt toward your finger, a 3D cover-flow carousel,
-// scores that flip over when they change, and a stretchy parallax header.
-// Everything here honours the system's Reduce Motion setting.
+// The depth layer: the floodlit backdrop behind every screen, glass surfaces,
+// cards that lean toward your finger, a 3D cover-flow carousel, scores that
+// flip over when they change, and a stretchy parallax header. Everything here
+// honours the system's Reduce Motion setting.
+//
 
-import { memo, useEffect, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Platform,
   Pressable,
@@ -33,14 +34,14 @@ import Animated, {
 import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
-import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 import { colors, glass, radius, sheen, springs } from "../theme";
 
 // ---- Backdrop --------------------------------------------------------------
 
 /**
- * Night sky over the pitch: two floodlight glows that drift very slowly and
- * a faint teal bounce off the grass at the bottom. Sits behind screen content.
+ * Night sky over the pitch: two floodlight glows that drift very slowly and a
+ * faint teal bounce off the grass at the bottom. Sits behind screen content.
  */
 export const Backdrop = memo(function Backdrop({ intensity = 1 }: { intensity?: number }) {
   const { width, height } = useWindowDimensions();
@@ -120,12 +121,56 @@ export function Glass({
   );
 }
 
+// ---- Halo ------------------------------------------------------------------
+
+/**
+ * A soft ambient bloom behind a card — the card seems to cast light onto the
+ * backdrop. Used for live match cards, the player of the week and the
+ * welcome ticket. It wraps its children without changing their layout.
+ */
+let haloSeq = 0;
+
+/**
+ * A soft ambient bloom behind a card — the card seems to cast light onto the
+ * backdrop. Used for live match cards, the player of the week and the
+ * welcome ticket. It wraps its children without changing their layout.
+ */
+export function Halo({ children, color = colors.glowGold, size = 1.15, style }: { children?: ReactNode; color?: string; size?: number; style?: StyleProp<ViewStyle> }) {
+  const reduced = useReducedMotion();
+  const breathe = useSharedValue(0);
+  const id = useMemo(() => `halo${haloSeq++}`, []);
+  useEffect(() => {
+    if (reduced) return;
+    breathe.value = withRepeat(withTiming(1, { duration: 4000, easing: Easing.inOut(Easing.sin) }), -1, true);
+  }, [breathe, reduced]);
+  const glow = useAnimatedStyle(() => ({ opacity: 0.45 + breathe.value * 0.45, transform: [{ scale: 1 + breathe.value * 0.12 }] }));
+  const box = size * 320;
+  return (
+    <View style={style}>
+      <Animated.View style={[styles.halo, { width: box, height: box, top: -box * 0.24, left: -box / 2 }, glow]} pointerEvents="none">
+        <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <Defs>
+            <RadialGradient id={id} cx="50" cy="50" r="50" gradientUnits="userSpaceOnUse">
+              <Stop offset="0" stopColor={color} stopOpacity={0.85} />
+              <Stop offset="0.35" stopColor={color} stopOpacity={0.30} />
+              <Stop offset="1" stopColor={color} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Ellipse cx="50" cy="50" rx="50" ry="50" fill={`url(#${id})`} />
+        </Svg>
+      </Animated.View>
+      {children}
+    </View>
+  );
+}
+
 // ---- Tilt ------------------------------------------------------------------
 
 export const haptic = {
   tap: () => Platform.OS !== "web" && Haptics.selectionAsync().catch(() => undefined),
   soft: () => Platform.OS !== "web" && Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft).catch(() => undefined),
   success: () => Platform.OS !== "web" && Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined),
+  error: () => Platform.OS !== "web" && Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => undefined),
 };
 
 /**
@@ -148,7 +193,6 @@ export function Tilt({
   onPress?: () => void;
   onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
-  /** Layout for the outer touch area — flex, widths — when the card sits in a row. */
   containerStyle?: StyleProp<ViewStyle>;
   max?: number;
   disabled?: boolean;
@@ -349,12 +393,7 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.skeleton, style]} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <Animated.View style={[StyleSheet.absoluteFill, band]}>
-        <LinearGradient
-          colors={["transparent", "rgba(255,255,255,0.06)", "transparent"]}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={StyleSheet.absoluteFill}
-        />
+        <LinearGradient colors={["transparent", "rgba(255,255,255,0.06)", "transparent"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
       </Animated.View>
     </View>
   );
@@ -362,6 +401,7 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
 
 const styles = StyleSheet.create({
   glow: { position: "absolute" },
+  halo: { position: "absolute", alignSelf: "center", borderRadius: 999, opacity: 0 },
   glass: { backgroundColor: glass.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edge, overflow: "hidden" },
   sheen: { position: "absolute", top: 0, left: 0, right: 0, height: 90 },
   flipBox: { overflow: "visible" },

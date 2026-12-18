@@ -20,6 +20,7 @@ import { colors, fonts, glass, radius, shadow, space } from "../../theme";
 type IconName = keyof typeof Ionicons.glyphMap;
 
 const HUB: { label: string; blurb: string; href: Href; icon: IconName; tone: string }[] = [
+  { label: "The League", blurb: "Fixtures, table & Predictor", href: "/league", icon: "shield", tone: colors.gold },
   { label: "The Vale", blurb: "Weekly awards", href: "/vale", icon: "trophy", tone: colors.gold },
   { label: "Noisers", blurb: "The club blog", href: "/noisers", icon: "newspaper", tone: colors.win },
   { label: "Highlights", blurb: "Photos & clips", href: "/highlights", icon: "images", tone: colors.travel },
@@ -166,6 +167,7 @@ function Dashboard() {
 
   const sections: { label: string; href: Href; icon: IconName; meta: string }[] = [
     { label: "Match Day", href: "/admin/matchday", icon: "stopwatch-outline", meta: liveEvent ? "Live now" : "Start a session" },
+    { label: "The League", href: "/admin/league", icon: "shield-outline", meta: "Entrants, draw & results" },
     { label: "Squad", href: "/admin/squad", icon: "shirt-outline", meta: plural(players.length, "player") },
     { label: "Matches", href: "/admin/matches", icon: "calendar-outline", meta: plural(events.length, "match day") },
     { label: "Cards & fines", href: "/admin/cards", icon: "albums-outline", meta: `${unpaid.length} unpaid` },
