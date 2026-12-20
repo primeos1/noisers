@@ -59,6 +59,13 @@ class PlayerRatings
 
     private const CLEAN_SHEET = ['GK' => 0.15, 'DEF' => 0.12, 'MID' => 0.0, 'FWD' => 0.0];
 
+    /**
+     * The club's out-of-the-box weights for forwards: a forward's goal counts
+     * for more than a midfielder's, and as much as their assist, so the front
+     * line is rated on what forwards are there to do. Keyed by position.
+     */
+    private const FORWARD = ['FWD' => ['goal' => 0.20, 'assist' => 0.20]];
+
     /** Main positions that never keep clean sheets, so they're never rated on them. */
     public const NO_CLEAN_SHEET = ['MID', 'FWD'];
 
@@ -106,6 +113,7 @@ class PlayerRatings
         $weights = [];
         foreach (self::POSITIONS as $position) {
             $weights[$position] = ['clean_sheet' => self::CLEAN_SHEET[$position]] + self::BASE;
+            $weights[$position] = array_merge($weights[$position], self::FORWARD[$position] ?? []);
         }
 
         return $weights;

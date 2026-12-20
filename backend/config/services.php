@@ -46,4 +46,15 @@ return [
         'channel_id' => env('YOUTUBE_CHANNEL_ID'),
     ],
 
+    'club' => [
+        // Kick-off time, used when a match day carries only a date.
+        'kick_off' => env('CLUB_KICK_OFF', '21:00'),
+    ],
+
+    'expo' => [
+        // Expo's push service. The access token is only needed if
+        // enhanced security is switched on in the Expo dashboard.
+        'access_token' => env('EXPO_ACCESS_TOKEN'),
+    ],
+
 ];

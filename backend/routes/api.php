@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CardController;
 use App\Http\Controllers\Api\ClubSettingController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DeviceTokenController;
 use App\Http\Controllers\Api\ExecutiveController;
 use App\Http\Controllers\Api\FixtureController;
 use App\Http\Controllers\Api\GalleryImageController;
@@ -80,6 +81,12 @@ Route::post('/fnl/leagues', [FnlController::class, 'createLeague'])->middleware(
 Route::post('/fnl/leagues/join', [FnlController::class, 'joinLeague'])->middleware('throttle:10,1');
 Route::post('/fnl/leagues/{fnlLeague}/leave', [FnlController::class, 'leaveLeague'])->middleware('throttle:10,1');
 
+
+// The app's push token: which phones the club can reach. Players prove
+// themselves with the squad passcode; staff with their Sanctum token.
+Route::post('/device-token', [DeviceTokenController::class, 'store'])->middleware('throttle:30,1');
+Route::delete('/device-token', [DeviceTokenController::class, 'destroy'])->middleware('throttle:30,1');
+
 // Auth
 Route::post('/login', [AuthController::class, 'login']);
 // Squad passcode for the player portal — throttled so it can't be guessed.
@@ -96,6 +103,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/user', [AuthController::class, 'user']);
     Route::put('/user/password', [AuthController::class, 'updatePassword'])->middleware('throttle:5,1');
+
 
     Route::get('/dashboard', [DashboardController::class, 'index']);
 

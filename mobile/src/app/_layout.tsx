@@ -124,6 +124,7 @@ function RootNavigator() {
         <Stack.Screen name="highlights" options={heroHeader} />
         <Stack.Screen name="executives" options={heroHeader} />
         <Stack.Screen name="league" options={{ title: "The League" }} />
+        <Stack.Screen name="notifications" options={{ title: "Notifications" }} />
         <Stack.Protected guard={status === "signedIn"}>
           {/* Committee tools — the same sections as the web admin. */}
           <Stack.Screen name="admin/matchday" options={{ title: "Match Day" }} />

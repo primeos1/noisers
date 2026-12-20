@@ -50,7 +50,10 @@ export interface PlayerLine {
 
 export interface NightWinner {
   night: number;
-  line: PlayerLine;
+  /** The drawn player behind it; null when they aren't in a league squad. */
+  line: PlayerLine | null;
+  /** Their name, which the goals know even when the draw doesn't. */
+  name: string;
   goals: number;
   assists: number;
 }
@@ -69,6 +72,9 @@ export function leagueStats(draw: DrawResult, data: LeagueData): LeagueStats {
   const lines: PlayerLine[] = [];
   const byId = new Map<number, PlayerLine>();
   const ratings = leagueRatings(draw, data);
+  // Every entrant the league knows about, drawn or not — a guest who turns
+  // out for a league side has a name even though they have no squad.
+  const names = new Map<number, string>(data.entrants.map((e) => [e.id, e.name]));
 
   for (const [club, squad] of Object.entries(draw.squads) as [ClubId, Entrant[]][]) {
     for (const player of squad) {
@@ -126,26 +132,48 @@ export function leagueStats(draw: DrawResult, data: LeagueData): LeagueStats {
 
   // Player of the Night: once every game that Sunday is finished, the most
   // goals + assists that night; ties go to goals, then wins that night.
+  // Every scorer counts, not only the drawn entrants — a guest who turns out
+  // for a league side can still be the night's best player.
   const nightWinners: NightWinner[] = [];
   for (let night = 1; night <= 5; night++) {
     const games = GAMES.filter((g) => g.night === night);
     if (!games.every((g) => results.get(g.no)?.status === "final")) continue;
-    let best: NightWinner & { wins: number } | null = null;
-    for (const l of lines) {
-      const ms = l.matches.filter((m) => m.night === night);
-      const goals = ms.reduce((s, m) => s + m.goals, 0);
-      const assists = ms.reduce((s, m) => s + m.assists, 0);
-      const wins = ms.filter((m) => m.for > m.against).length;
-      if (goals + assists === 0) continue;
+
+    const tally = new Map<number, { goals: number; assists: number; wins: number }>();
+    const add = (pid: number | null, key: "goals" | "assists") => {
+      if (pid == null) return;
+      const t = tally.get(pid) ?? { goals: 0, assists: 0, wins: 0 };
+      t[key]++;
+      tally.set(pid, t);
+    };
+    for (const g of games) {
+      for (const goal of data.goals) {
+        if (goal.matchNo !== g.no || goal.ownGoal) continue;
+        add(goal.playerId, "goals");
+        add(goal.assistPlayerId, "assists");
+      }
+      for (const l of lines) {
+        const m = l.matches.find((x) => x.no === g.no);
+        if (!m || m.for <= m.against) continue;
+        const t = tally.get(l.player.id);
+        if (t) t.wins++;
+      }
+    }
+
+    let best: (NightWinner & { pid: number; wins: number }) | null = null;
+    for (const [pid, t] of tally) {
       const better =
         !best ||
-        goals + assists > best.goals + best.assists ||
-        (goals + assists === best.goals + best.assists && (goals > best.goals || (goals === best.goals && wins > best.wins)));
-      if (better) best = { night, line: l, goals, assists, wins };
+        t.goals + t.assists > best.goals + best.assists ||
+        (t.goals + t.assists === best.goals + best.assists &&
+          (t.goals > best.goals || (t.goals === best.goals && t.wins > best.wins)));
+      if (!better) continue;
+      const line = byId.get(pid) ?? null;
+      best = { night, pid, line, name: line?.player.name ?? names.get(pid) ?? "A guest", goals: t.goals, assists: t.assists, wins: t.wins };
     }
     if (best) {
-      best.line.nights++;
-      nightWinners.push({ night: best.night, line: best.line, goals: best.goals, assists: best.assists });
+      if (best.line) best.line.nights++;
+      nightWinners.push({ night: best.night, line: best.line, name: best.name, goals: best.goals, assists: best.assists });
     }
   }
 

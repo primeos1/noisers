@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PlayerAbsenceResource;
 use App\Models\PlayerAbsence;
+use App\Support\Notifications;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -25,6 +26,12 @@ class PlayerAbsenceController extends Controller
         $this->authorize('create', PlayerAbsence::class);
 
         $absence = PlayerAbsence::create($request->validate($this->rules()));
+
+        // The squad hears who's out.
+        Notifications::playerAbsent(
+            $absence->player?->name ?? 'A player',
+            $absence->type === 'injury' ? $absence->note : null,
+        );
 
         return new PlayerAbsenceResource($absence);
     }

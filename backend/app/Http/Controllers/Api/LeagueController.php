@@ -8,6 +8,7 @@ use App\Models\LeagueGoal;
 use App\Models\LeagueResult;
 use App\Models\LeagueState;
 use App\Models\Player;
+use App\Support\MatchDayNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -250,6 +251,9 @@ class LeagueController extends Controller
                 $result->save();
             }
         });
+
+        // The squad hears about the goal.
+        MatchDayNotifier::leagueGoal($data);
 
         return response()->json(['data' => $this->payload(LeagueState::current())], 201);
     }

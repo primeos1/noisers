@@ -11,7 +11,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.noisersfc.app",
-      "buildNumber": "8",
+      "buildNumber": "9",
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -136,7 +136,12 @@
           "motionPermission": "Noisers FC uses motion to tilt player cards as you move your phone."
         }
       ],
-      "expo-notifications"
+      [
+        "expo-notifications",
+        {
+          "enableBackgroundRemoteNotifications": true
+        }
+      ]
     ],
     "extra": {
       "router": {},

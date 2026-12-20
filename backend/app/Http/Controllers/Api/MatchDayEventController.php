@@ -10,6 +10,7 @@ use App\Models\Player;
 use App\Models\ValeContent;
 use App\Support\LeagueMatchDaySync;
 use App\Support\MatchDayFinalizer;
+use App\Support\MatchDayNotifier;
 use App\Support\MatchDaySchedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,6 +60,9 @@ class MatchDayEventController extends Controller
 
             return $event->refresh();
         });
+
+        // The squad hears that the day is on.
+        MatchDayNotifier::started($event);
 
         return new MatchDayEventResource($event);
     }
@@ -114,7 +118,11 @@ class MatchDayEventController extends Controller
             // A league Sunday's games feed the league site as they're recorded.
             LeagueMatchDaySync::sync($event, $previousGames);
 
-            return $event;
+            // What was just scored or booked — collected here, sent after
+            // the save, so a push never holds the row lock open.
+            $notices = MatchDayNotifier::collect($event, $previousGames);
+
+            return ['event' => $event, 'wasLive' => $wasLive, 'notices' => $notices];
         });
 
         if ($saved === null) {
@@ -124,8 +132,19 @@ class MatchDayEventController extends Controller
                 ->setStatusCode(409);
         }
 
+        $event = $saved['event'];
+        $wasLive = $saved['wasLive'];
+
+        // The squad hears about the goals and cards.
+        MatchDayNotifier::send($saved['notices']);
+
+        // The squad hears that the day is over and the awards are up.
+        if ($wasLive && $event->status === 'ended') {
+            MatchDayNotifier::ended($event);
+        }
+
         // Finalizing can renumber titles, so send back what's stored now.
-        return new MatchDayEventResource($saved->refresh());
+        return new MatchDayEventResource($event->refresh());
     }
 
     /**

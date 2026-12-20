@@ -3,18 +3,23 @@ import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { getItem, setItem } from "./storage";
 import { cardCounts, formatNaira, playerGameLog } from "./derive";
+import { registerPushToken } from "./push";
 import type { Card, MatchDayEvent, Player } from "./types";
 
 // Notifications for the squad:
 //   • a nudge every six hours while you owe a fine,
-//   • a pop after every match day with your accolades and how you're doing.
+//   • a pop when a match day ends, with your accolades and how you're doing.
 //
 // Everything is scheduled locally on the phone — no push server — so the
 // reminders fire whether or not the app is open.
 
 const PERMISSION_KEY = "noisers_notifications";
+/** The match days we've already announced, so none is announced twice. */
+const SEEN_EVENTS_KEY = "noisers_notified_events";
 /** How often the fine reminder comes round. */
 const FINE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+/** How many fine reminders to line up ahead of time. */
+const FINE_REMINDERS = 6;
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -35,12 +40,11 @@ export function useNotificationPermission() {
     (async () => {
       const current = await Notifications.getPermissionsAsync();
       let ok = current.granted;
-      // Only ask on a first run, when the player has chosen a shirt.
-      if (!current.granted && !current.canAskAgain === false) {
+      // Only ask once. After a refusal `canAskAgain` is false, so we stop
+      // asking rather than nagging on every launch.
+      if (!current.granted && current.canAskAgain) {
         const stored = await getItem(PERMISSION_KEY);
-        if (stored === "asked") {
-          // Already asked before and the answer was no — don't nag.
-        } else if (current.canAskAgain) {
+        if (stored !== "asked") {
           const asked = await Notifications.requestPermissionsAsync();
           ok = asked.granted;
           await setItem(PERMISSION_KEY, asked.granted ? "granted" : "asked");
@@ -60,14 +64,9 @@ export function useNotificationPermission() {
   return { granted, checked };
 }
 
-function fineSummary(cards: Card[], playerId: number) {
-  const counts = cardCounts(cards, playerId);
-  return counts.outstanding;
-}
-
 /**
  * A short line about how the player is doing: their last few results and
- * their weekly numbers, so the notification says something useful.
+ * their season numbers, so the notification says something useful.
  */
 function formLine(player: Player, events: MatchDayEvent[]) {
   const log = playerGameLog(events, player.id).filter((g) => g.result).slice(0, 5);
@@ -79,70 +78,29 @@ function formLine(player: Player, events: MatchDayEvent[]) {
 }
 
 /**
- * Schedules the reminders for the selected player: the six-hourly fine nudge
- * (only while money is outstanding) and a pop after each match day ends.
- *
- * Returns the ids of the scheduled notifications so they can be replaced.
+ * Lines up the six-hourly fine reminder while money is outstanding.
+ * Returns the ids of the scheduled notifications.
  */
-export async function schedulePlayerNotifications(
-  player: Player | null,
-  cards: Card[],
-  events: MatchDayEvent[],
-): Promise<string[]> {
-  if (!player) return [];
+async function scheduleFineReminders(player: Player, cards: Card[]): Promise<string[]> {
+  const counts = cardCounts(cards, player.id);
+  if (counts.outstanding <= 0) return [];
+  const body = `You still owe ${formatNaira(counts.outstanding)}. Settle up at the next match day.`;
   const ids: string[] = [];
-
-  const permissions = await Notifications.getPermissionsAsync();
-  if (!permissions.granted) return ids;
-
-  // Cancel the old ones before scheduling fresh ones, so the reminders
-  // never stack up as the player's fines change.
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  const mine = scheduled.filter((n) => n.content.data?.kind === "fine" || n.content.data?.kind === "matchday");
-  await Promise.all(mine.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
-
-  // ---- The six-hourly fine reminder ----
-  const outstanding = fineSummary(cards, player.id);
-  if (outstanding > 0) {
-    const body = `You still owe ${formatNaira(outstanding)}. Settle up at the next match day.`;
-    for (let i = 1; i <= 6; i++) {
-      const id = await Notifications.scheduleNotificationAsync({
-        content: {
-          title: "Fine outstanding",
-          body,
-          data: { kind: "fine", playerId: player.id },
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-          seconds: (FINE_INTERVAL_MS / 1000) * i,
-          repeats: false,
-        },
-      });
-      ids.push(id);
-    }
-  }
-
-  // ---- The pop after every match day ----
-  for (const event of events) {
-    if (event.status !== "ended") continue;
-    // Six hours after the match day ended, once the awards are in.
-    const when = Date.parse(event.createdAt ?? event.date);
-    if (Number.isNaN(when)) continue;
+  for (let i = 1; i <= FINE_REMINDERS; i++) {
     const id = await Notifications.scheduleNotificationAsync({
       content: {
-        title: `${event.title} is done`,
-        body: formLine(player, events),
-        data: { kind: "matchday", playerId: player.id, eventId: event.id },
+        title: "Fine outstanding",
+        body,
+        data: { kind: "fine", playerId: player.id },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-        seconds: 6 * 60 * 60,
+        seconds: (FINE_INTERVAL_MS / 1000) * i,
         repeats: false,
       },
     });
     ids.push(id);
   }
-
   return ids;
 }
 
@@ -154,47 +112,154 @@ export async function cancelPlayerNotifications() {
 }
 
 /**
- * Keeps the reminders in step with the player's fines and the club's match
- * days: reschedules whenever the player, their cards or the match days change.
+ * Announces any match day that has ended since we last looked, then keeps
+ * the six-hourly fine reminder in step with what the player owes.
+ *
+ * A match day is announced once and once only: the ids of the days already
+ * announced are kept on the phone, so opening the app a week later doesn't
+ * fire a week of notifications.
  */
 export function useNotificationScheduler(player: Player | null, cards: Card[], events: MatchDayEvent[], enabled: boolean) {
   const [ready, setReady] = useState(false);
-  const lastKey = useRef("");
+  const seenRef = useRef<Set<string> | null>(null);
+  const fineKey = useRef("");
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const permissions = await Notifications.getPermissionsAsync();
-      if (!cancelled) setReady(permissions.granted);
-    })().catch(() => undefined);
+      const [permissions, stored] = await Promise.all([
+        Notifications.getPermissionsAsync(),
+        getItem(SEEN_EVENTS_KEY),
+      ]);
+      if (cancelled) return;
+      const seen = new Set(stored ? stored.split(",").filter(Boolean) : []);
+      seenRef.current = seen;
+
+      // Anything already ended before we first looked is old news. Mark every
+      // ended day seen without announcing it, so a player opening the app a
+      // week later isn't hit with a week of notifications at once.
+      for (const event of events) {
+        if (event.status === "ended") seen.add(event.id);
+      }
+      await setItem(SEEN_EVENTS_KEY, [...seen].join(",")).catch(() => undefined);
+      if (cancelled) return;
+
+      setReady(permissions.granted);
+    })().catch(() => {
+      if (!cancelled) {
+        seenRef.current = new Set();
+        setReady(false);
+      }
+    });
     return () => {
       cancelled = true;
     };
+    // Only on mount: seeding the seen set is a one-time job.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (!enabled || !ready) return;
-    // A key of everything that changes what the reminders say, so the
-    // schedule is only rebuilt when it really has to be.
+
+    // ---- The six-hourly fine reminder ----
     const outstanding = player ? cardCounts(cards, player.id).outstanding : 0;
-    const key = `${player?.id ?? 0}:${outstanding}:${events.length}:${events.filter((e) => e.status === "ended").length}`;
-    if (key === lastKey.current) return;
-    lastKey.current = key;
-    schedulePlayerNotifications(player, cards, events).catch(() => undefined);
+    const key = `${player?.id ?? 0}:${outstanding}`;
+    if (key !== fineKey.current) {
+      fineKey.current = key;
+      (async () => {
+        const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+        const old = scheduled.filter((n) => n.content.data?.kind === "fine");
+        await Promise.all(old.map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+        if (player) await scheduleFineReminders(player, cards).catch(() => undefined);
+      })().catch(() => undefined);
+    }
+
+    // ---- The pop when a match day ends ----
+    if (!player) return;
+    const seen = seenRef.current;
+    if (!seen) return;
+    const ended = events.filter((e) => e.status === "ended");
+    const fresh = ended.filter((e) => !seen.has(e.id));
+    if (!fresh.length) return;
+
+    (async () => {
+      for (const event of fresh) {
+        seen.add(event.id);
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: `${event.title} is done`,
+            body: formLine(player, events),
+            data: { kind: "matchday", playerId: player.id, eventId: event.id },
+          },
+          // Fire it straight away — the match day has just ended.
+          trigger: null,
+        }).catch(() => undefined);
+      }
+      await setItem(SEEN_EVENTS_KEY, [...seen].join(","));
+    })().catch(() => undefined);
   }, [enabled, ready, player, cards, events]);
+}
+
+/**
+ * Registers this phone with the club so it can send push notifications —
+ * the match day nudges, every goal, every card and the rest.
+ *
+ * The token is registered once the player has allowed notifications and
+ * picked who they are, so the club can address them by name.
+ */
+export function usePushRegistration(options: {
+  playerId: number | null;
+  passcode: string | null;
+  signedIn: boolean;
+  enabled: boolean;
+}) {
+  const { playerId, passcode, signedIn, enabled } = options;
+
+  useEffect(() => {
+    if (!enabled) return;
+    // A player needs to be known before the club can address them.
+    if (!signedIn && (!playerId || !passcode)) return;
+
+    registerPushToken({ playerId, passcode, signedIn }).catch(() => undefined);
+  }, [enabled, playerId, passcode, signedIn]);
 }
 
 /** Opens the right screen when a notification is tapped. */
 export function useNotificationTaps() {
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data as { kind?: string; playerId?: number } | undefined;
+      const data = response.notification.request.content.data as { kind?: string; playerId?: number; type?: string; matchDayId?: string } | undefined;
       if (data?.kind === "fine" && data.playerId) {
         router.push(`/player/${data.playerId}`);
         return;
       }
       if (data?.kind === "matchday") {
         router.push("/vale");
+        return;
+      }
+
+      // Push from the club: goals, cards and match day news open the screen
+      // they belong to.
+      if (data?.type === "matchday_started" || data?.type === "matchday_tomorrow" || data?.type === "matchday_tonight") {
+        if (data.matchDayId) router.push(`/match/${data.matchDayId}`);
+        else router.push("/(tabs)/matches");
+        return;
+      }
+      if (data?.type === "matchday_ended") {
+        router.push("/vale");
+        return;
+      }
+      if (data?.type === "goal" || data?.type === "card") {
+        router.push("/(tabs)/matches");
+        return;
+      }
+      if (data?.type === "player_absent") {
+        router.push("/(tabs)/squad");
+        return;
+      }
+      if (data?.type === "fnl_deadline") {
+        router.push("/league");
+        return;
       }
     });
     return () => sub.remove();

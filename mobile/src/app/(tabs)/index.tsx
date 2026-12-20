@@ -6,8 +6,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useClub } from "../../lib/club";
+import { useAuth } from "../../lib/auth";
 import { useNoisers, useTeamOfWeek, useValeContent, KIND_ACCENT, potwWinsLabel, timeAgo } from "../../lib/content";
-import { useNotificationPermission, useNotificationScheduler, useNotificationTaps } from "../../lib/notifications";
+import { useNotificationPermission, useNotificationScheduler, useNotificationTaps, usePushRegistration } from "../../lib/notifications";
 import { absenceLabel, currentAbsence, returnHint } from "../../lib/absences";
 import { cardCounts, eventGoals, eventParticipants, formatNaira, participantName, playerGameLog, plural, scoreOf, sortEvents } from "../../lib/derive";
 import { resolveMediaUrl } from "../../lib/config";
@@ -573,6 +574,15 @@ export default function HomeScreen() {
   const { granted } = useNotificationPermission();
   useNotificationScheduler(me ?? null, cards, events, granted);
   useNotificationTaps();
+
+  // Push: the club's own notifications — match day nudges, goals, cards.
+  const { status, squadPasscode } = useAuth();
+  usePushRegistration({
+    playerId: me?.id ?? null,
+    passcode: squadPasscode,
+    signedIn: status === "signedIn",
+    enabled: granted,
+  });
 
   return (
     <Screen onRefresh={refresh} topInset>

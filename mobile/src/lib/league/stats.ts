@@ -74,6 +74,9 @@ export function leagueStats(draw: DrawResult, data: LeagueData): LeagueStats {
   const lines: PlayerLine[] = [];
   const byId = new Map<number, PlayerLine>();
   const ratings = leagueRatings(draw, data);
+  // Every entrant the league knows about, drawn or not — a guest who turns
+  // out for a league side has a name even though they have no squad.
+  const names = new Map<number, string>(data.entrants.map((e) => [e.id, e.name]));
 
   for (const [club, squad] of Object.entries(draw.squads) as [ClubId, Entrant[]][]) {
     for (const player of squad) {
@@ -168,7 +171,7 @@ export function leagueStats(draw: DrawResult, data: LeagueData): LeagueStats {
           (t.goals > best.goals || (t.goals === best.goals && t.wins > best.wins)));
       if (!better) continue;
       const line = byId.get(pid) ?? null;
-      best = { night, pid, line, name: line?.player.name ?? "A guest", goals: t.goals, assists: t.assists, wins: t.wins };
+      best = { night, pid, line, name: line?.player.name ?? names.get(pid) ?? "A guest", goals: t.goals, assists: t.assists, wins: t.wins };
     }
     if (best) {
       if (best.line) best.line.nights++;

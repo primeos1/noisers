@@ -333,8 +333,12 @@ export function AwardsPage({ draw, data }: { draw: DrawResult | null; data: Leag
                   </span>
                   {w ? (
                     <>
-                      <Face player={w.line.player} size={30} />
-                      <strong>{w.line.player.name}</strong>
+                      {w.line ? (
+                        <Face player={w.line.player} size={30} />
+                      ) : (
+                        <span className="nl-face nl-ghost" style={{ width: 30, height: 30 }} />
+                      )}
+                      <strong>{w.name}</strong>
                       <span className="nl-muted">
                         {plural(w.goals, "goals")}, {plural(w.assists, "assists")}
                       </span>

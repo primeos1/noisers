@@ -22,6 +22,7 @@ class MatchDayEvent extends Model
         'guests',
         'groups',
         'games',
+        'sent_reminders',
         'team_mode',
         'player_of_week_override_id',
     ];
@@ -33,6 +34,7 @@ class MatchDayEvent extends Model
             'guests' => 'array',
             'groups' => 'array',
             'games' => 'array',
+            'sent_reminders' => 'array',
             'version' => 'integer',
             'player_of_week_override_id' => 'integer',
         ];

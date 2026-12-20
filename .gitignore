@@ -37,3 +37,8 @@ mobile/.expo/
 
 # Local database backups (contain password hashes)
 backups/
+
+# Scratch output from the skills and the cloud builds
+/output/
+/brag-output*/
+/.eas-build/

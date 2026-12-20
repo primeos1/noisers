@@ -118,6 +118,10 @@ function SquadMember() {
       <View style={styles.spacer} />
       <Group>
         <PrivacyRow />
+        <Row onPress={() => router.push("/notifications")} chevron={false}>
+          <Ionicons name="notifications-outline" size={18} color={colors.paperDim} />
+          <Txt style={[text.body, styles.flex]}>Notifications</Txt>
+        </Row>
         <Row
           onPress={() => confirm("Leave Noisers?", "You'll need the squad passcode to get back in.", "Leave", leave)}
           chevron={false}

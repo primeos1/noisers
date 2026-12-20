@@ -2,6 +2,7 @@ import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 import { apiFetch, ApiError, setApiToken } from "./api";
 import { getItem, setItem } from "./storage";
+import { unregisterPushToken } from "./push";
 import type { StaffUser } from "./types";
 
 // Two ways in, as on the web: the squad passcode (checked by the API, so a
@@ -102,6 +103,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function leave() {
+    // The club shouldn't keep pushing to a phone that's left the app.
+    await unregisterPushToken().catch(() => undefined);
     setSquadAccess(false);
     await Promise.all([setItem(SQUAD_ACCESS_KEY, null), rememberSquadPasscode(null)]);
     if (status === "signedIn") await signOut();
@@ -122,6 +125,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signOut() {
     // Best-effort token revocation — clear the local session regardless.
     await apiFetch("/logout", { method: "POST" }).catch(() => undefined);
+    // The club shouldn't keep pushing to a phone that's signed out.
+    await unregisterPushToken().catch(() => undefined);
     await clear();
   }
 
