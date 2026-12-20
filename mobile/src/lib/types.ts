@@ -39,6 +39,15 @@ export interface Player {
   /** Times named player of the week / picked in the team of the week. */
   playerOfTheWeekWins?: number;
   teamOfTheWeekSelections?: number;
+  /** The player's rating after each rated match day — the Awards race needs it. */
+  ratingHistory?: RatingPoint[];
+}
+
+/** One rating step: where the rating was and where it went. */
+export interface RatingPoint {
+  eventId: string;
+  before: number;
+  after: number;
 }
 
 export type CardType = "yellow" | "red";

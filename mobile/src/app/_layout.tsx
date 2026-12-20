@@ -117,6 +117,8 @@ function RootNavigator() {
         <Stack.Screen name="match/[id]" options={heroHeader} />
         <Stack.Screen name="profile" options={{ title: "Edit profile", presentation: "modal" }} />
         <Stack.Screen name="vale" options={heroHeader} />
+        <Stack.Screen name="awards" options={{ title: "The Awards Race" }} />
+        <Stack.Screen name="club" options={{ title: "Committee" }} />
         <Stack.Screen name="noisers/index" options={heroHeader} />
         <Stack.Screen name="noisers/[id]" options={heroHeader} />
         <Stack.Screen name="highlights" options={heroHeader} />

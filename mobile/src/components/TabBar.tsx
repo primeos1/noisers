@@ -30,7 +30,7 @@ const ICONS: Record<string, { on: IonName; off: IonName }> = {
   squad: { on: "shirt", off: "shirt-outline" },
   matches: { on: "football", off: "football-outline" },
   stats: { on: "stats-chart", off: "stats-chart-outline" },
-  club: { on: "shield-half", off: "shield-half-outline" },
+  more: { on: "ellipsis-horizontal", off: "ellipsis-horizontal" },
 };
 
 export function TabBar({ state, descriptors, navigation, live }: TabBarProps & { live: boolean }) {

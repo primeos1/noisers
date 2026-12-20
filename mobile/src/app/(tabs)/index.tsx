@@ -4,15 +4,15 @@ import { router } from "expo-router";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useClub } from "../../lib/club";
-import { useAuth } from "../../lib/auth";
-import { useNoisers, useValeContent, KIND_ACCENT, potwWinsLabel, timeAgo } from "../../lib/content";
+import { useNoisers, useTeamOfWeek, useValeContent, KIND_ACCENT, potwWinsLabel, timeAgo } from "../../lib/content";
+import { useNotificationPermission, useNotificationScheduler, useNotificationTaps } from "../../lib/notifications";
 import { absenceLabel, currentAbsence, returnHint } from "../../lib/absences";
 import { cardCounts, eventGoals, eventParticipants, formatNaira, participantName, playerGameLog, plural, scoreOf, sortEvents } from "../../lib/derive";
 import { resolveMediaUrl } from "../../lib/config";
-import type { MatchDayEvent, MatchDayGame, ParticipantId, Player, Story } from "../../lib/types";
-import { Avatar, Button, ErrorBanner, LiveTag, Pill, ResultChip, Screen, SectionHeader, Txt, text } from "../../components/ui";
+import type { MatchDayEvent, ParticipantId, Player, Story, TeamOfWeekPick } from "../../lib/types";
+import { Avatar, Button, CardPips, ErrorBanner, LiveTag, Pill, ResultChip, Screen, SectionHeader, Txt, text } from "../../components/ui";
 import { CoverFlow, FlipNumber, Glass, Halo, PulseRing, Reveal, Skeleton, Tilt, haptic } from "../../components/depth";
 import { CardFace, HoloCard } from "../../components/PlayerCard";
 import { colors, fonts, foil, glass, radius, shadow, space } from "../../theme";
@@ -22,6 +22,17 @@ const crest = require("../../../assets/brand/crest.png");
 function greeting() {
   const hour = new Date().getHours();
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
+/** "2 goals · 1 assist" — what earned a match-day award its place. */
+function pickLine(p: TeamOfWeekPick) {
+  const parts = [
+    p.goals > 0 && plural(p.goals, "goal"),
+    p.assists > 0 && plural(p.assists, "assist"),
+    p.cleanSheets > 0 && plural(p.cleanSheets, "clean sheet"),
+    p.saves > 0 && plural(p.saves, "save"),
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : plural(p.appearances, "game");
 }
 
 // ---- Header ----------------------------------------------------------------
@@ -203,40 +214,20 @@ function topScorer(event: MatchDayEvent) {
   return best;
 }
 
-function GameLine({ game, number }: { game: MatchDayGame; number: number }) {
-  const [a, b] = [scoreOf(game, 0), scoreOf(game, 1)];
-  const live = game.status === "live";
-  const tone = (us: number, them: number) => (live ? colors.paper : us > them ? colors.win : us < them ? colors.paperDim : colors.draw);
-  return (
-    <View style={styles.game}>
-      <View style={[styles.gameEdge, { backgroundColor: live ? colors.loss : a === b ? colors.draw : colors.win }]} />
-      <Txt style={[styles.gameNo, live ? { color: colors.loss } : null]}>{live ? "LIVE" : `G${number}`}</Txt>
-      <Txt style={[styles.gameTeam, a < b && !live ? styles.dim : null]} numberOfLines={1}>
-        {game.teams[0].name}
-      </Txt>
-      <View style={[styles.digits, live ? styles.digitsLive : null]}>
-        <Txt style={[styles.digit, { color: tone(a, b) }]}>{a}</Txt>
-        <View style={styles.digitRule} />
-        <Txt style={[styles.digit, { color: tone(b, a) }]}>{b}</Txt>
-      </View>
-      <Txt style={[styles.gameTeam, styles.right, b < a && !live ? styles.dim : null]} numberOfLines={1}>
-        {game.teams[1].name}
-      </Txt>
-    </View>
-  );
-}
-
+/**
+ * The latest match day's totals — games, goals and players — without the
+ * per-team game-by-game record, which lives on the match sheet and the
+ * Matches tab.
+ */
 function LatestMatchDay({ event, players }: { event: MatchDayEvent; players: Player[] }) {
   const date = ticketDate(event);
   const scorer = topScorer(event);
   const scorerPlayer = typeof scorer?.id === "number" ? players.find((p) => p.id === scorer.id) : undefined;
-  const shown = event.games.slice(0, 5);
   const figures: [string, number][] = [
     ["Games", event.games.length],
     ["Goals", eventGoals(event)],
     ["Players", eventParticipants(event)],
   ];
-
   return (
     <Reveal index={2}>
       <SectionHeader title="Latest match day" action="All matches" onAction={() => router.push("/matches")} />
@@ -285,21 +276,8 @@ function LatestMatchDay({ event, players }: { event: MatchDayEvent; players: Pla
           ))}
         </View>
 
-        {/* Perforation between the stub and the results */}
-        <View style={styles.perf}>
-          <View style={[styles.notch, styles.notchLeft]} />
-          <View style={styles.perfLine} />
-          <View style={[styles.notch, styles.notchRight]} />
-        </View>
-
-        <View style={styles.games}>
-          {shown.length === 0 ? (
-            <Txt style={[text.small, styles.center]}>Teams are being picked. No games yet.</Txt>
-          ) : (
-            shown.map((g, i) => <GameLine key={g.id} game={g} number={i + 1} />)
-          )}
-          {event.games.length > shown.length ? <Txt style={[text.small, styles.center]}>+{event.games.length - shown.length} more games</Txt> : null}
-        </View>
+        {/* The day's totals live in the stub; the game-by-game record is on
+            the match sheet and the Matches tab. */}
 
         <View style={styles.ticketFoot}>
           {scorer ? (
@@ -321,6 +299,99 @@ function LatestMatchDay({ event, players }: { event: MatchDayEvent; players: Pla
           </View>
         </View>
       </Tilt>
+    </Reveal>
+  );
+}
+
+// ---- The day's awards ------------------------------------------------------
+
+/**
+ * The latest match day's own awards — its team and player of the match day,
+ * the hot head and the flop team — straight from the server.
+ */
+function MatchDayAwards({ eventId, players }: { eventId: string; players: Player[] }) {
+  const { team, loading } = useTeamOfWeek(eventId);
+  const find = (id: number) => players.find((p) => p.id === id);
+
+  if (loading) return <Skeleton style={styles.awardsSkeleton} />;
+  const day = team?.matchDays?.find((d) => d.id === eventId) ?? team?.matchDays?.[0];
+  if (!day) return null;
+
+  const star = day.playerOfMatchDay ? find(day.playerOfMatchDay.playerId) : undefined;
+  const bad = day.badBoy ? find(day.badBoy.playerId) : undefined;
+  const picks = day.lineup
+    .map((pick) => ({ pick, player: find(pick.playerId) }))
+    .filter((x): x is { pick: TeamOfWeekPick; player: Player } => !!x.player);
+
+  return (
+    <Reveal index={3}>
+      <SectionHeader title="Match day awards" action="The Vale" onAction={() => router.push("/vale")} />
+      <Glass style={styles.awardsCard}>
+        {star ? (
+          <Tilt onPress={() => router.push(`/player/${star.id}`)} accessibilityLabel={`Player of the match day: ${star.name}`} containerStyle={styles.awardStar}>
+            <Avatar player={star} size={56} ring={colors.gold} />
+            <View style={styles.flex}>
+              <Txt style={[text.small, { color: colors.gold }]}>Player of the match day</Txt>
+              <Txt style={styles.awardStarName} numberOfLines={1}>
+                {star.name}
+              </Txt>
+              {day.playerOfMatchDay ? <Txt style={text.small}>{pickLine(day.playerOfMatchDay)}</Txt> : null}
+            </View>
+          </Tilt>
+        ) : null}
+
+        {bad && day.badBoy ? (
+          <Tilt onPress={() => router.push(`/player/${bad.id}`)} accessibilityLabel={`Hot head of the day: ${bad.name}`} containerStyle={styles.awardStar}>
+            <Avatar player={bad} size={48} ring={colors.loss} />
+            <View style={styles.flex}>
+              <Txt style={[text.small, { color: colors.loss }]}>Hot head of the day</Txt>
+              <Txt style={styles.awardStarName} numberOfLines={1}>
+                {bad.name}
+              </Txt>
+            </View>
+            <CardPips yellow={day.badBoy.yellowCards} red={day.badBoy.redCards} />
+          </Tilt>
+        ) : null}
+
+        {picks.length > 0 ? (
+          <View style={styles.awardTeam}>
+            <Txt style={text.small}>Team of the match day</Txt>
+            {day.team ? (
+              <Txt style={styles.awardTeamName}>
+                {day.team.name}{" "}
+                <Txt style={text.small}>
+                  · won {day.team.won} of {day.team.played} · {day.team.gd > 0 ? `+${day.team.gd}` : day.team.gd} GD
+                </Txt>
+              </Txt>
+            ) : null}
+            <View style={styles.awardPicks}>
+              {picks.map(({ pick, player }) => (
+                <Tilt key={player.id} onPress={() => router.push(`/player/${player.id}`)} accessibilityLabel={`${pick.position}: ${player.name}`} containerStyle={styles.awardPick}>
+                  <Avatar player={player} size={34} />
+                  <View style={styles.flex}>
+                    <Txt style={text.semi} numberOfLines={1}>
+                      {player.name}
+                    </Txt>
+                    <Txt style={styles.awardPickPos}>{pick.position}</Txt>
+                  </View>
+                </Tilt>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {day.flopTeam ? (
+          <View style={styles.awardTeam}>
+            <Txt style={[text.small, { color: colors.loss }]}>Flop team of the match day</Txt>
+            <Txt style={styles.awardTeamName}>
+              {day.flopTeam.name}{" "}
+              <Txt style={text.small}>
+                · won {day.flopTeam.won} of {day.flopTeam.played} · {day.flopTeam.gd > 0 ? `+${day.flopTeam.gd}` : day.flopTeam.gd} GD
+              </Txt>
+            </Txt>
+          </View>
+        ) : null}
+      </Glass>
     </Reveal>
   );
 }
@@ -491,12 +562,17 @@ function WhosOut({ players }: { players: Player[] }) {
 // ---- Screen ----------------------------------------------------------------
 
 export default function HomeScreen() {
-  const { players, events, error, refresh, myShirt, loading } = useClub();
-  const { status } = useAuth();
+  const { players, cards, events, error, refresh, myShirt, loading } = useClub();
   const me = players.find((p) => p.id === myShirt);
   const sorted = sortEvents(events);
   const live = sorted.find((e) => e.status === "live");
   const latest = sorted.find((e) => e !== live);
+
+  // Notifications: the six-hourly fine nudge and the pop after every match
+  // day, both scheduled on the phone for the selected player.
+  const { granted } = useNotificationPermission();
+  useNotificationScheduler(me ?? null, cards, events, granted);
+  useNotificationTaps();
 
   return (
     <Screen onRefresh={refresh} topInset>
@@ -505,15 +581,17 @@ export default function HomeScreen() {
 
       {live ? <LiveCard event={live} /> : null}
 
+      {/* Start by picking your profile, so the app shows your own numbers. */}
       {loading && players.length === 0 ? (
         <Skeleton style={styles.cardSkeleton} />
       ) : me ? (
         <MyCard player={me} />
-      ) : players.length > 0 && status !== "signedIn" ? (
+      ) : players.length > 0 ? (
         <PickShirt players={players} />
       ) : null}
 
       {latest ? <LatestMatchDay event={latest} players={players} /> : null}
+      {latest ? <MatchDayAwards eventId={latest.id} players={players} /> : null}
       <PlayerOfTheWeek players={players} />
       <Stories players={players} />
       <WhosOut players={players} />
@@ -638,6 +716,16 @@ const styles = StyleSheet.create({
   outCard: { marginBottom: space.xl },
   outRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 60 },
   outDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.07)" },
+
+  awardsSkeleton: { height: 260, marginBottom: space.xl, borderRadius: radius.lg },
+  awardsCard: { padding: space.lg, marginBottom: space.xl, gap: space.md },
+  awardStar: { flexDirection: "row", alignItems: "center", gap: space.md },
+  awardStarName: { fontFamily: fonts.display, fontSize: 22, lineHeight: 25, color: colors.paper, marginTop: 2 },
+  awardTeam: { marginTop: space.sm, gap: 4 },
+  awardTeamName: { fontFamily: fonts.display, fontSize: 19, lineHeight: 22, color: colors.paper, marginTop: 2 },
+  awardPicks: { marginTop: space.sm, gap: space.sm },
+  awardPick: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  awardPickPos: { fontSize: 10, letterSpacing: 1, color: colors.mist, marginTop: 1 },
 
   cta: { marginTop: space.sm },
 });

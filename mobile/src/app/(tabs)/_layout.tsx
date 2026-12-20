@@ -15,7 +15,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="squad" options={{ title: "Squad" }} />
       <Tabs.Screen name="matches" options={{ title: "Matches" }} />
       <Tabs.Screen name="stats" options={{ title: "Stats" }} />
-      <Tabs.Screen name="club" options={{ title: "Club" }} />
+      <Tabs.Screen name="more" options={{ title: "More" }} />
     </Tabs>
   );
 }
