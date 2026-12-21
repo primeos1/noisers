@@ -46,6 +46,9 @@ function MoreHub() {
             <Tilt onPress={() => router.push(h.href)} accessibilityLabel={`${h.label}, ${h.blurb}`} max={12}>
               <Glass style={styles.hubTile}>
                 <LinearGradient colors={[`${h.tone}40`, "transparent"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+                <View style={styles.hubArrow}>
+                  <Ionicons name="arrow-forward" size={13} color={h.tone} />
+                </View>
                 <IconTile name={h.icon} tone={h.tone} size={42} />
                 <Txt style={styles.hubLabel}>{h.label}</Txt>
                 <Txt style={text.small} numberOfLines={1}>
@@ -372,6 +375,7 @@ const styles = StyleSheet.create({
   hub: { flexDirection: "row", flexWrap: "wrap", gap: space.md, marginBottom: space.lg },
   hubCell: { flexBasis: "47%", flexGrow: 1 },
   hubTile: { padding: space.lg, minHeight: 140, justifyContent: "flex-end", gap: 2 },
+  hubArrow: { position: "absolute", top: space.md, right: space.md, width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.06)", borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edgeBright },
   hubLabel: { fontFamily: fonts.display, fontSize: 24, color: colors.paper, marginTop: space.md },
   join: { padding: space.lg, marginBottom: space.xl },
   joinTitle: { fontFamily: fonts.displayHeavy, fontSize: 30, lineHeight: 32, color: colors.paper, marginTop: 4 },

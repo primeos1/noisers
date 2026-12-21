@@ -30,7 +30,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTabBarSpace } from "./TabBar";
-import { colors, fonts, glass, radius, sheen, space, springs } from "../theme";
+import { colors, fonts, glass, radius, sheen, shadow, space, springs } from "../theme";
 import { resolveMediaUrl } from "../lib/config";
 import { RATING_MAX, RATING_MIN, type Result } from "../lib/derive";
 import { membershipLabels, type Membership, type Player } from "../lib/types";
@@ -38,8 +38,13 @@ import { Backdrop, haptic } from "./depth";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-export function Txt({ style, ...props }: TextProps) {
-  return <Text {...props} style={[styles.txt, style]} />;
+export function Txt({ style, ellipsizeMode, ...props }: TextProps) {
+  // RN 0.86's iOS Fabric truncation can crash TextKit when an ellipsis splits
+  // a composed character (for example an emoji sequence). Clip bounded text
+  // on iOS to avoid the unsafe tail-truncation path; keep normal ellipses on
+  // Android and respect an explicit caller override on either platform.
+  const safeEllipsizeMode = ellipsizeMode ?? (Platform.OS === "ios" && props.numberOfLines ? "clip" : "tail");
+  return <Text {...props} ellipsizeMode={safeEllipsizeMode} style={[styles.txt, style]} />;
 }
 
 /**
@@ -108,6 +113,7 @@ export function PageTitle({ title, sub, eyebrow, right }: { title: string; sub?:
           <Txt style={styles.pageTitleText} accessibilityRole="header">
             {title}
           </Txt>
+          <LinearGradient colors={[colors.gold, "transparent"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.titleRule} />
         </View>
         {right}
       </View>
@@ -411,7 +417,8 @@ export function Bar({ value, max, tone = colors.paper, thick = false }: { value:
 export function Empty({ children, action, icon }: { children: ReactNode; action?: ReactNode; icon?: IconName }) {
   return (
     <View style={styles.empty}>
-      {icon ? <Ionicons name={icon} size={34} color={colors.mist} style={styles.emptyIcon} /> : null}
+      <LinearGradient colors={sheen} style={styles.sheen} pointerEvents="none" />
+      {icon ? <View style={styles.emptyIcon}><Ionicons name={icon} size={28} color={colors.goldBright} /></View> : null}
       {typeof children === "string" ? <Txt style={styles.emptyText}>{children}</Txt> : children}
       {action ? <View style={styles.emptyAction}>{action}</View> : null}
     </View>
@@ -549,18 +556,19 @@ const styles = StyleSheet.create({
   pageTitleRow: { flexDirection: "row", alignItems: "flex-end", gap: space.md },
   eyebrow: { ...StyleSheet.flatten(text.eyebrow), marginBottom: 4 },
   pageTitleText: { fontFamily: fonts.displayHeavy, fontSize: 44, lineHeight: 46, color: colors.paper, letterSpacing: 0.3 },
+  titleRule: { width: 56, height: 3, borderRadius: 2, marginTop: 8 },
   pageSub: { marginTop: 6, fontSize: 14, lineHeight: 20, color: colors.paperDim },
 
   sectionHeader: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: space.md, paddingHorizontal: 2 },
   sectionTitle: { fontFamily: fonts.display, fontSize: 24, color: colors.paper, letterSpacing: 0.3 },
   sectionAction: { flexDirection: "row", alignItems: "center", gap: 2, minHeight: 32 },
-  sectionActionText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.paperDim },
+  sectionActionText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.goldBright },
 
   group: { marginBottom: space.xl },
   groupHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: space.sm, paddingHorizontal: 4, gap: space.md },
   groupTitle: { ...StyleSheet.flatten(text.eyebrow) },
   groupAside: { fontSize: 12, color: colors.mist },
-  groupBody: { backgroundColor: glass.surface, borderRadius: radius.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edge },
+  groupBody: { backgroundColor: glass.surface, borderRadius: radius.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edge, ...shadow.sm },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.06)", marginLeft: space.lg },
 
   row: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
@@ -585,7 +593,7 @@ const styles = StyleSheet.create({
   figureLabel: { marginTop: 4, fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase", color: colors.mist, textAlign: "center" },
 
   segmented: { flexDirection: "row", backgroundColor: glass.surface, borderRadius: radius.pill, padding: 4, marginBottom: space.xl, borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edge },
-  segmentPill: { position: "absolute", top: 4, bottom: 4, left: 4, borderRadius: radius.pill, backgroundColor: colors.paper },
+  segmentPill: { position: "absolute", top: 4, bottom: 4, left: 4, borderRadius: radius.pill, backgroundColor: colors.paper, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   segment: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, minHeight: 38, paddingHorizontal: 6 },
   segmentText: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.paperDim },
   segmentTextActive: { color: colors.ink },
@@ -621,9 +629,9 @@ const styles = StyleSheet.create({
   meterScale: { flexDirection: "row", justifyContent: "space-between", marginTop: 4 },
   meterLabel: { fontSize: 10, color: colors.mist },
 
-  empty: { backgroundColor: glass.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edge, paddingHorizontal: space.xl, paddingVertical: 40, alignItems: "center", marginBottom: space.xl },
-  emptyIcon: { marginBottom: space.md },
-  emptyText: { fontSize: 14, color: colors.paperDim, textAlign: "center", lineHeight: 20 },
+  empty: { backgroundColor: glass.surface, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edge, paddingHorizontal: space.xl, paddingVertical: 44, alignItems: "center", marginBottom: space.xl },
+  emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.05)", borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edgeBright, marginBottom: space.md },
+  emptyText: { fontSize: 14, color: colors.paperDim, textAlign: "center", lineHeight: 20, maxWidth: 280 },
   emptyAction: { marginTop: space.lg },
   loadingText: { marginTop: space.md },
 
@@ -631,7 +639,7 @@ const styles = StyleSheet.create({
   errorText: { flex: 1, fontSize: 13, color: colors.paperDim, lineHeight: 18 },
   errorRetry: { fontFamily: fonts.bodySemi, fontSize: 13, color: colors.paper },
 
-  button: { minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, borderRadius: radius.pill, paddingHorizontal: space.xl, overflow: "hidden" },
+  button: { minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, borderRadius: radius.pill, paddingHorizontal: space.xl, overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 5 },
   buttonPrimary: { backgroundColor: colors.paper },
   buttonGold: { backgroundColor: colors.gold },
   buttonDanger: { backgroundColor: colors.loss },

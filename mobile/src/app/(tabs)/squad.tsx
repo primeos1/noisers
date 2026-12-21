@@ -167,5 +167,5 @@ const styles = StyleSheet.create({
   rowNumber: { width: 30, textAlign: "right", fontFamily: fonts.displayHeavy, fontSize: 24, color: colors.paperDim, fontVariant: ["tabular-nums"] },
   nameLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   metaLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 3 },
-  rowRating: { fontFamily: fonts.display, fontSize: 22, color: colors.goldBright, fontVariant: ["tabular-nums"] },
+  rowRating: { fontFamily: fonts.displayHeavy, fontSize: 22, color: colors.goldBright, fontVariant: ["tabular-nums"], textShadowColor: "rgba(212,169,58,0.35)", textShadowRadius: 10 },
 });

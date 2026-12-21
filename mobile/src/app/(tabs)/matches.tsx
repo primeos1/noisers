@@ -188,15 +188,20 @@ function FixtureCard({ event, index, latest }: { event: MatchDayEvent; index: nu
               </View>
             ) : null}
             {event.games.length > 0 ? (
-              <View style={styles.chips}>
-                {event.games.map((g) => {
+              <View style={styles.fixtureGames}>
+                {event.games.map((g, i) => {
                   const [a, b] = [scoreOf(g, 0), scoreOf(g, 1)];
                   const gameLive = g.status === "live";
                   return (
-                    <View key={g.id} style={[styles.chip, { borderBottomColor: gameLive ? colors.loss : a === b ? colors.draw : colors.win }]}>
+                    <View key={g.id} style={[styles.fixtureGame, { borderLeftColor: gameLive ? colors.loss : a === b ? colors.draw : colors.win }]}>
+                      <Txt style={styles.fixtureGameNo}>G{i + 1}</Txt>
+                      <Txt style={[styles.fixtureTeam, a < b && !gameLive ? styles.scoreLoser : null]} numberOfLines={1}>{g.teams[0].name}</Txt>
+                      <View style={[styles.fixtureDigits, gameLive ? styles.fixtureDigitsLive : null]}>
                       <Txt style={styles.chipText}>
                         {a}–{b}
                       </Txt>
+                      </View>
+                      <Txt style={[styles.fixtureTeam, styles.fixtureTeamRight, b < a && !gameLive ? styles.scoreLoser : null]} numberOfLines={1}>{g.teams[1].name}</Txt>
                     </View>
                   );
                 })}
@@ -514,9 +519,15 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.display, fontSize: 23, color: colors.paper, flexShrink: 1 },
   latestTag: { fontFamily: fonts.bodyBold, fontSize: 9, letterSpacing: 1.3, color: colors.goldBright, backgroundColor: "rgba(212,169,58,0.14)", borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 2, overflow: "hidden" },
   venue: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 },
-  chip: { backgroundColor: "rgba(5,7,15,0.55)", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3, borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edge, borderBottomWidth: 2 },
-  chipText: { fontFamily: fonts.displaySemi, fontSize: 16, color: colors.paper, fontVariant: ["tabular-nums"] },
+  fixtureGames: { gap: 5, marginTop: 9 },
+  fixtureGame: { minHeight: 30, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 5, backgroundColor: "rgba(5,7,15,0.55)", borderRadius: 7, borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edge, borderLeftWidth: 2 },
+  fixtureGameNo: { width: 17, fontFamily: fonts.bodyBold, fontSize: 8, color: colors.mist },
+  fixtureTeam: { flex: 1, minWidth: 0, fontFamily: fonts.bodyMedium, fontSize: 9, color: colors.paper },
+  fixtureTeamRight: { textAlign: "right" },
+  scoreLoser: { color: colors.mist },
+  fixtureDigits: { paddingHorizontal: 4, paddingVertical: 1, borderRadius: 5, backgroundColor: "rgba(255,255,255,0.08)" },
+  fixtureDigitsLive: { backgroundColor: "rgba(194,59,107,0.2)" },
+  chipText: { fontFamily: fonts.displaySemi, fontSize: 16, lineHeight: 18, color: colors.paper, fontVariant: ["tabular-nums"] },
   summary: { marginTop: 10 },
   meta: { flexDirection: "row", gap: space.md, marginTop: 10 },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
@@ -530,7 +541,7 @@ const styles = StyleSheet.create({
   resultTitle: { fontFamily: fonts.displayHeavy, fontSize: 26, lineHeight: 27, color: colors.paper, marginTop: 6 },
   figures: { flexDirection: "row", marginTop: space.lg, marginHorizontal: space.lg, backgroundColor: "rgba(5,7,15,0.45)", borderRadius: radius.md, paddingVertical: space.md },
   figure: { flex: 1, alignItems: "center" },
-  figureValue: { fontFamily: fonts.displayHeavy, fontSize: 24, lineHeight: 26, color: colors.paper, fontVariant: ["tabular-nums"] },
+  figureValue: { fontFamily: fonts.displayHeavy, fontSize: 24, lineHeight: 26, color: colors.goldBright, fontVariant: ["tabular-nums"] },
 
   games: { paddingHorizontal: space.lg, gap: space.md, marginTop: space.lg },
   game: { backgroundColor: glass.raised, borderRadius: radius.md, padding: space.md, gap: space.sm },

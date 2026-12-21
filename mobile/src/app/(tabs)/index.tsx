@@ -47,7 +47,10 @@ function Header({ me }: { me: Player | undefined }) {
         <Image source={crest} style={styles.crest} contentFit="contain" accessibilityIgnoresInvertColors />
       </View>
       <View style={styles.flex}>
-        <Txt style={text.eyebrow}>{today}</Txt>
+        <View style={styles.eyebrowRow}>
+          <LinearGradient colors={[colors.gold, "transparent"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.eyebrowRule} />
+          <Txt style={text.eyebrow} numberOfLines={1}>{today}</Txt>
+        </View>
         <Txt style={styles.hello} accessibilityRole="header" numberOfLines={1}>
           {greeting()}
           {me ? `, ${me.name.split(" ")[0]}` : ""}
@@ -323,6 +326,30 @@ function MatchDayAwards({ eventId, players }: { eventId: string; players: Player
   const picks = day.lineup
     .map((pick) => ({ pick, player: find(pick.playerId) }))
     .filter((x): x is { pick: TeamOfWeekPick; player: Player } => !!x.player);
+  const remaining = [...picks];
+  const formationRows = [
+    { position: "FWD", count: 2 },
+    { position: "MID", count: 1 },
+    { position: "DEF", count: 2 },
+    { position: "GK", count: 1 },
+  ].map(({ position, count }) => {
+    const row: { pick: TeamOfWeekPick; player: Player; displayPosition: string }[] = [];
+    for (let i = 0; i < count; i++) {
+      let index = remaining.findIndex(({ pick }) => pick.position === position);
+      // Keep the keeper in goal. Fill the outfield shape with any extra
+      // defenders (or other outfield picks), showing their assigned field role.
+      if (index < 0 && position !== "GK") index = remaining.findIndex(({ pick }) => pick.position !== "GK");
+      if (index >= 0) {
+        const entry = remaining.splice(index, 1)[0];
+        row.push({ ...entry, displayPosition: position });
+      }
+    }
+    return row;
+  }).filter((row) => row.length > 0);
+  while (remaining.length > 0) {
+    formationRows.push(remaining.splice(0, 2).map((entry) => ({ ...entry, displayPosition: entry.pick.position })));
+  }
+  const formation = formationRows;
 
   return (
     <Reveal index={3}>
@@ -356,7 +383,9 @@ function MatchDayAwards({ eventId, players }: { eventId: string; players: Player
 
         {picks.length > 0 ? (
           <View style={styles.awardTeam}>
-            <Txt style={text.small}>Team of the match day</Txt>
+            <View style={styles.awardTeamHeading}>
+              <Txt style={text.small}>Team of the match day</Txt>
+            </View>
             {day.team ? (
               <Txt style={styles.awardTeamName}>
                 {day.team.name}{" "}
@@ -365,17 +394,17 @@ function MatchDayAwards({ eventId, players }: { eventId: string; players: Player
                 </Txt>
               </Txt>
             ) : null}
-            <View style={styles.awardPicks}>
-              {picks.map(({ pick, player }) => (
-                <Tilt key={player.id} onPress={() => router.push(`/player/${player.id}`)} accessibilityLabel={`${pick.position}: ${player.name}`} containerStyle={styles.awardPick}>
-                  <Avatar player={player} size={34} />
-                  <View style={styles.flex}>
-                    <Txt style={text.semi} numberOfLines={1}>
-                      {player.name}
-                    </Txt>
-                    <Txt style={styles.awardPickPos}>{pick.position}</Txt>
-                  </View>
-                </Tilt>
+            <View style={styles.awardFormation} accessibilityLabel="Team lineup arranged by position">
+              {formation.map((row, i) => (
+                <View key={i} style={styles.awardFormationRow}>
+                  {row.map(({ player, displayPosition }) => (
+                    <Tilt key={player.id} onPress={() => router.push(`/player/${player.id}`)} accessibilityLabel={`${displayPosition}: ${player.name}`} containerStyle={styles.awardFormationSlot}>
+                      <Avatar player={player} size={42} ring={displayPosition === "GK" ? colors.gold : colors.justice} />
+                      <Txt style={styles.awardFormationName} numberOfLines={1}>{player.name}</Txt>
+                      <Txt style={styles.awardPickPos}>{displayPosition}</Txt>
+                    </Tilt>
+                  ))}
+                </View>
               ))}
             </View>
           </View>
@@ -625,6 +654,8 @@ const styles = StyleSheet.create({
   gapTiny: { marginTop: 4 },
 
   header: { flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.xl },
+  eyebrowRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  eyebrowRule: { width: 18, height: 2, borderRadius: 1 },
   crestWrap: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
   crestGlow: { position: "absolute", width: 70, height: 70, borderRadius: 35 },
   crest: { width: 42, height: 42 },
@@ -731,10 +762,14 @@ const styles = StyleSheet.create({
   awardsCard: { padding: space.lg, marginBottom: space.xl, gap: space.md },
   awardStar: { flexDirection: "row", alignItems: "center", gap: space.md },
   awardStarName: { fontFamily: fonts.display, fontSize: 22, lineHeight: 25, color: colors.paper, marginTop: 2 },
-  awardTeam: { marginTop: space.sm, gap: 4 },
+  awardTeam: { marginTop: space.sm, gap: 8, padding: space.md, borderRadius: radius.md, backgroundColor: "rgba(5,7,15,0.38)", borderWidth: StyleSheet.hairlineWidth, borderColor: glass.edge },
+  awardTeamHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 4 },
+  awardRecord: { fontFamily: fonts.bodySemi, fontSize: 10, color: colors.goldBright },
   awardTeamName: { fontFamily: fonts.display, fontSize: 19, lineHeight: 22, color: colors.paper, marginTop: 2 },
-  awardPicks: { marginTop: space.sm, gap: space.sm },
-  awardPick: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  awardFormation: { gap: space.md, paddingVertical: space.sm },
+  awardFormationRow: { flexDirection: "row", justifyContent: "center", gap: space.xxl },
+  awardFormationSlot: { width: 92, alignItems: "center", gap: 3 },
+  awardFormationName: { width: "100%", fontFamily: fonts.bodySemi, fontSize: 11, color: colors.paper, textAlign: "center" },
   awardPickPos: { fontSize: 10, letterSpacing: 1, color: colors.mist, marginTop: 1 },
 
   cta: { marginTop: space.sm },
