@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Platform, StyleSheet } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { DarkTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, router, SplashScreen, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import {
@@ -18,6 +18,7 @@ import {
 import { AuthProvider, useAuth } from "../lib/auth";
 import { ClubProvider, useClub } from "../lib/club";
 import { AnimatedSplash, SplashDoneProvider } from "../components/AnimatedSplash";
+import { Avatar, Button, ErrorBanner, Loading, PageTitle, Screen, Txt, text } from "../components/ui";
 import { colors, fonts } from "../theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -91,8 +92,13 @@ const heroHeader = { title: "", headerTransparent: true, headerBlurEffect: undef
 
 function RootNavigator() {
   const { status, hasAccess } = useAuth();
+  const { players, myShirt, loading, error, refresh, setMyShirt } = useClub();
 
   if (status === "restoring") return null;
+  if (hasAccess && loading) return <Screen><Loading label="Loading the squad…" /></Screen>;
+  if (hasAccess && !players.some((player) => player.id === myShirt && player.active)) {
+    return <ProfileSelectionGate players={players.filter((player) => player.active)} error={error} refresh={refresh} select={setMyShirt} />;
+  }
 
   return (
     <Stack
@@ -156,4 +162,51 @@ function RootNavigator() {
   );
 }
 
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: colors.ink } });
+/** Blocks every authenticated route until this device has a selected player. */
+function ProfileSelectionGate({
+  players,
+  error,
+  refresh,
+  select,
+}: {
+  players: ReturnType<typeof useClub>["players"];
+  error: string;
+  refresh: () => Promise<void>;
+  select: (playerId: number | null) => void;
+}) {
+  return (
+    <Screen onRefresh={refresh}>
+      <PageTitle eyebrow="One quick setup" title="Pick your profile" sub="Choose your player to unlock the app and make your stats, cards and notifications personal to you." />
+      <ErrorBanner message={error} onRetry={refresh} />
+      {players.length === 0 ? (
+        <View style={styles.profileEmpty}>
+          <Txt style={text.dim}>There are no active player profiles yet. Join the squad to create yours.</Txt>
+          <Button label="Join the squad" icon="people" onPress={() => router.push("/join")} />
+        </View>
+      ) : (
+        <View style={styles.profileList}>
+          {players.map((player) => (
+            <Pressable key={player.id} onPress={() => select(player.id)} accessibilityRole="button" accessibilityLabel={`Choose ${player.name}, number ${player.number}`} style={({ pressed }) => [styles.profileChoice, pressed ? styles.profilePressed : null]}>
+              <Avatar player={player} size={48} ring={colors.gold} />
+              <View style={styles.profileText}>
+                <Txt style={text.semi} numberOfLines={1}>{player.name}</Txt>
+                <Txt style={text.small}>#{player.number} · {player.position}</Txt>
+              </View>
+              <Txt style={styles.profileArrow}>Choose ›</Txt>
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.ink },
+  profileEmpty: { gap: 16, marginTop: 24 },
+  profileList: { gap: 10, marginTop: 16, marginBottom: 32 },
+  profileChoice: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, backgroundColor: "rgba(20,23,42,0.82)", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(255,255,255,0.16)" },
+  profilePressed: { opacity: 0.75 },
+  profileText: { flex: 1, minWidth: 0 },
+  profileArrow: { fontFamily: fonts.bodySemi, fontSize: 12, color: colors.goldBright },
+});

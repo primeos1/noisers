@@ -36,6 +36,7 @@ export async function apiFetch<T>(
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? TIMEOUT_MS);
 
   let response: Response;
+  let data: { message?: string; errors?: Record<string, string[]> } | null;
   try {
     response = await fetch(`${API_URL}${path}`, {
       method: options.method ?? "GET",
@@ -43,17 +44,20 @@ export async function apiFetch<T>(
       body: options.form ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
       signal: controller.signal,
     });
+
+    if (response.status === 204) return undefined as T;
+
+    data = await response.json().catch((err: unknown) => {
+      // Invalid or empty JSON is still handled below, but an aborted body read
+      // must reject so a stalled response cannot outlive the request timeout.
+      if (controller.signal.aborted) throw err;
+      return null;
+    });
   } catch {
     throw new ApiError(`Can't reach the club server at ${API_URL}. Check your connection.`, 0);
   } finally {
     clearTimeout(timer);
   }
-
-  if (response.status === 204) return undefined as T;
-
-  const data: { message?: string; errors?: Record<string, string[]> } | null = await response
-    .json()
-    .catch(() => null);
 
   if (!response.ok) {
     const firstFieldError = data?.errors ? Object.values(data.errors)[0]?.[0] : undefined;

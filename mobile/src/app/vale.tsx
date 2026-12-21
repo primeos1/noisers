@@ -156,10 +156,21 @@ const SHAPE: ("FWD" | "MID" | "DEF" | "GK")[][] = [["FWD", "FWD"], ["MID"], ["DE
  * the keeper, with the player of the week crowned.
  */
 function LineupPitch({ lineup, starId }: { lineup: { pick: TeamOfWeekPick; player: Player }[]; starId?: number }) {
+  const byPosition = new Map<string, typeof lineup>();
+  for (const entry of lineup) {
+    const entries = byPosition.get(entry.pick.position) ?? [];
+    entries.push(entry);
+    byPosition.set(entry.pick.position, entries);
+  }
+  const usedByPosition = new Map<string, number>();
   const rows = SHAPE.map((row) =>
     row.map((pos) => ({
       pos,
-      slot: lineup.find(({ pick }) => pick.position === pos),
+      slot: (() => {
+        const used = usedByPosition.get(pos) ?? 0;
+        usedByPosition.set(pos, used + 1);
+        return byPosition.get(pos)?.[used];
+      })(),
     })),
   );
   return (
