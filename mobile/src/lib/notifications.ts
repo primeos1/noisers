@@ -3,7 +3,7 @@ import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { getItem, setItem } from "./storage";
 import { cardCounts, formatNaira, playerGameLog } from "./derive";
-import { registerPushToken } from "./push";
+import { registerPushToken, unregisterPushToken } from "./push";
 import type { Card, MatchDayEvent, Player } from "./types";
 
 // Notifications for the squad:
@@ -212,16 +212,21 @@ export function usePushRegistration(options: {
   passcode: string | null;
   signedIn: boolean;
   enabled: boolean;
+  permissionChecked: boolean;
 }) {
-  const { playerId, passcode, signedIn, enabled } = options;
+  const { playerId, passcode, signedIn, enabled, permissionChecked } = options;
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!permissionChecked) return;
+    if (!enabled) {
+      unregisterPushToken().catch(() => undefined);
+      return;
+    }
     // A player needs to be known before the club can address them.
     if (!signedIn && (!playerId || !passcode)) return;
 
     registerPushToken({ playerId, passcode, signedIn }).catch(() => undefined);
-  }, [enabled, playerId, passcode, signedIn]);
+  }, [enabled, permissionChecked, playerId, passcode, signedIn]);
 }
 
 /** Opens the right screen when a notification is tapped. */

@@ -55,15 +55,15 @@ export const sheen = ["rgba(255,255,255,0.09)", "rgba(255,255,255,0.00)"] as con
 /** Gold foil for awards, "your shirt" and top ratings. */
 export const foil = ["#f7e3a1", "#d4a93a", "#8c6a2c", "#e9c86f"] as const;
 
-// Big Shoulders Display for headlines and numerals, Inter for body/UI.
+// Diagnostic build: use platform defaults to isolate startup font registration.
 export const fonts = {
-  display: "BigShouldersDisplay_700Bold",
-  displayHeavy: "BigShouldersDisplay_900Black",
-  displaySemi: "BigShouldersDisplay_600SemiBold",
-  body: "Inter_400Regular",
-  bodyMedium: "Inter_500Medium",
-  bodySemi: "Inter_600SemiBold",
-  bodyBold: "Inter_700Bold",
+  display: undefined,
+  displayHeavy: undefined,
+  displaySemi: undefined,
+  body: undefined,
+  bodyMedium: undefined,
+  bodySemi: undefined,
+  bodyBold: undefined,
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;

@@ -3,18 +3,6 @@ import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { DarkTheme, router, SplashScreen, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useFonts } from "expo-font";
-import {
-  BigShouldersDisplay_600SemiBold,
-  BigShouldersDisplay_700Bold,
-  BigShouldersDisplay_900Black,
-} from "@expo-google-fonts/big-shoulders-display";
-import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from "@expo-google-fonts/inter";
 import { AuthProvider, useAuth } from "../lib/auth";
 import { ClubProvider, useClub } from "../lib/club";
 import { AnimatedSplash, SplashDoneProvider } from "../components/AnimatedSplash";
@@ -36,28 +24,12 @@ const theme = {
 };
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    BigShouldersDisplay_600SemiBold,
-    BigShouldersDisplay_700Bold,
-    BigShouldersDisplay_900Black,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-  });
-
-  // Carry on with system fonts if the font files fail, rather than hang on the splash.
-  const fontsReady = loaded || !!error;
   const [splashDone, setSplashDone] = useState(false);
   const finishSplash = useCallback(() => setSplashDone(true), []);
 
-  // The animated loading screen's first frame matches the native splash, so
-  // hand over as soon as it can draw (it needs the fonts).
   useEffect(() => {
-    if (fontsReady) SplashScreen.hideAsync();
-  }, [fontsReady]);
-
-  if (!fontsReady) return null;
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
 
   return (
     <GestureHandlerRootView style={styles.root}>

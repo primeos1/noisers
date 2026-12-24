@@ -9,6 +9,7 @@ import { apiFetch, ApiError, errorMessage } from "../lib/api";
 import { resolveMediaUrl } from "../lib/config";
 import { positionLabel, positions } from "../lib/derive";
 import { appendImage, pickImage, type PickedImage } from "../lib/media";
+import { unregisterPushToken } from "../lib/push";
 import type { Player, Position } from "../lib/types";
 import { Choice, confirm, FormError, Hint, Label, NumberField, TextField } from "../components/form";
 import { Button, Empty, Screen, Txt, text } from "../components/ui";
@@ -127,6 +128,7 @@ export default function EditProfileScreen() {
     setError("");
     try {
       await apiFetch(`/players/${player.id}/profile/delete`, { method: "POST", body: staff ? {} : { passcode: code } });
+      if (!staff) await unregisterPushToken().catch(() => undefined);
       await refresh();
       router.dismissAll();
     } catch (err) {

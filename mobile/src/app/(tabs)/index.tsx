@@ -600,7 +600,7 @@ export default function HomeScreen() {
 
   // Notifications: the six-hourly fine nudge and the pop after every match
   // day, both scheduled on the phone for the selected player.
-  const { granted } = useNotificationPermission();
+  const { granted, checked } = useNotificationPermission();
   useNotificationScheduler(me ?? null, cards, events, granted);
   useNotificationTaps();
 
@@ -611,6 +611,7 @@ export default function HomeScreen() {
     passcode: squadPasscode,
     signedIn: status === "signedIn",
     enabled: granted,
+    permissionChecked: checked,
   });
 
   return (

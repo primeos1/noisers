@@ -11,13 +11,15 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.noisersfc.com/api"
-      }
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.noisersfc.com/api"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {
