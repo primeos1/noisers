@@ -76,6 +76,11 @@ export default function Footer() {
                   Privacy policy
                 </Link>
               </li>
+              <li>
+                <Link to="/support" className="hover:text-paper">
+                  App support
+                </Link>
+              </li>
             </ul>
           </div>
 

@@ -38,6 +38,7 @@ import WrapPage from "./pages/WrapPage";
 import AdminAvailability from "./pages/admin/AdminAvailability";
 import NotFound from "./pages/NotFound";
 import Privacy from "./pages/Privacy";
+import Support from "./pages/Support";
 import { screenKey } from "./lib/screenKey";
 import { useSeo } from "./lib/useSeo";
 import { metaForPath } from "./seo";
@@ -85,6 +86,7 @@ export default function App() {
       <Route path="/player-login" element={<PlayerLogin />} />
       <Route path="/join" element={<JoinSquad />} />
       <Route path="/privacy" element={<Privacy />} />
+      <Route path="/support" element={<Support />} />
 
       <Route
         path="/portal"

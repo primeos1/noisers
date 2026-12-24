@@ -50,6 +50,13 @@ export default function Privacy() {
               token in the phone's secure storage so you stay signed in. Photos are only read when you choose one to
               upload. Motion sensors are used on the device to tilt player cards and nothing from them leaves the phone.
             </p>
+            <p>
+              <strong className="text-paper">Notifications.</strong> If you allow notifications, the app sends a device
+              push token and your selected player profile (or committee account) to the club server so it can deliver
+              relevant club notifications through Expo's push service. Notification permission is optional. You can
+              turn notifications off in iOS Settings; signing out or leaving the app asks the club server to remove the
+              registered token.
+            </p>
           </Section>
 
           <Section title="How we use it">
@@ -60,7 +67,7 @@ export default function Privacy() {
             </p>
             <p>
               We don't sell your information, show adverts, or track you across other apps and websites. There are no
-              third-party analytics or advertising tools in the app.
+              third-party analytics or advertising tools in the app. Expo processes push tokens to deliver notifications.
             </p>
           </Section>
 

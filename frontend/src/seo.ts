@@ -130,6 +130,13 @@ export const PAGES: SitemapPage[] = [
     priority: 0.2,
   },
   {
+    path: "/support",
+    title: "App Support | Noisers FC",
+    description: "Get help with the Noisers FC app, squad access, your profile, and notifications.",
+    changefreq: "monthly",
+    priority: 0.2,
+  },
+  {
     path: "/executives",
     title: "The Executives — Club Leadership | Noisers FC",
     description: "Meet the executives who run Noisers FC, the five-a-side football club in Lekki, Lagos.",
