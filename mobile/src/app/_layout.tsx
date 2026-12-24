@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { DarkTheme, router, SplashScreen, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -10,6 +10,22 @@ import { Avatar, Button, ErrorBanner, Loading, PageTitle, Screen, Txt, text } fr
 import { colors, fonts } from "../theme";
 
 SplashScreen.preventAutoHideAsync();
+
+// Diagnostic safety net: an uncaught JavaScript error used to abort the whole
+// app with no message. Show what it was instead, and keep the app running.
+type ErrorUtilsLike = {
+  setGlobalHandler: (handler: (error: unknown, isFatal?: boolean) => void) => void;
+};
+const errorUtils = (globalThis as { ErrorUtils?: ErrorUtilsLike }).ErrorUtils;
+let lastShown = 0;
+errorUtils?.setGlobalHandler((error, isFatal) => {
+  const err = error as { message?: string; stack?: string } | null;
+  const text = `${err?.message ?? String(error)}\n\n${(err?.stack ?? "").slice(0, 700)}`;
+  console.error(isFatal ? "Fatal JS error" : "JS error", text);
+  if (Date.now() - lastShown < 5000) return;
+  lastShown = Date.now();
+  Alert.alert("Noisers hit an error", text);
+});
 
 const theme = {
   ...DarkTheme,
