@@ -221,6 +221,28 @@ class MatchDayFinalizer
         }
     }
 
+    /**
+     * If The Vale shows a match day that no longer exists (it was deleted while
+     * the awards were not refreshed), clears the awards and rebuilds them from
+     * the latest ended match day. Returns true when it changed anything.
+     */
+    public static function rebuildOrphanedVale(): bool
+    {
+        $awards = ValeContent::current();
+        if ($awards->team_week_title === null) {
+            return false;
+        }
+        $exists = MatchDayEvent::query()->get()
+            ->contains(fn ($e) => $e->title === $awards->team_week_title && $e->date === $awards->team_week_date_range);
+        if ($exists) {
+            return false;
+        }
+        self::clearWeeklyAwards();
+        self::awardLatestExcept('');
+
+        return true;
+    }
+
     /** The ended match day The Vale's weekly awards come from, if any. */
     private static function shownEvent(): ?MatchDayEvent
     {
