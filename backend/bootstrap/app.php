@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // API-only app: there is no web login route to send guests to.
         $middleware->redirectGuestsTo(fn () => null);
+        // Keep public GET responses for a minute (remote DB is slow per query).
+        $middleware->api(append: [\App\Http\Middleware\CachePublicApi::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // This backend is API-only (no web login route to redirect guests
