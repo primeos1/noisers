@@ -83,4 +83,24 @@ class MatchDayScheduleTest extends TestCase
 
         $this->getJson('/api/match-day-events')->assertJsonCount(1, 'data');
     }
+
+    public function test_can_hide_a_match_day_from_the_public_list_without_deleting_its_record(): void
+    {
+        MatchDayEvent::create([
+            'id' => 'matchday-26', 'title' => 'Matchday 26', 'venue' => 'Pitch 2', 'date' => 'Wed 23 Dec',
+            'status' => 'ended', 'present_players' => [1], 'guests' => [], 'groups' => [], 'games' => [],
+        ]);
+        MatchDayEvent::create([
+            'id' => 'matchday-25', 'title' => 'Matchday 25', 'venue' => 'Pitch 1', 'date' => 'Sun 20 Dec',
+            'status' => 'ended', 'present_players' => [], 'guests' => [], 'groups' => [], 'games' => [],
+        ]);
+        config(['app.hidden_match_day_event_ids' => ['matchday-26']]);
+
+        $this->getJson('/api/match-day-events')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', 'matchday-25');
+
+        $this->assertDatabaseHas('match_day_events', ['id' => 'matchday-26']);
+    }
 }

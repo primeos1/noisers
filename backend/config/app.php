@@ -70,6 +70,12 @@ return [
     // Open the Wednesday/Sunday match days automatically (App\Support\MatchDaySchedule).
     'auto_match_days' => (bool) env('AUTO_MATCH_DAYS', true),
 
+    // IDs to omit from the public match-day list without deleting stored records.
+    'hidden_match_day_event_ids' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('HIDDEN_MATCH_DAY_EVENT_IDS', ''))
+    ))),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

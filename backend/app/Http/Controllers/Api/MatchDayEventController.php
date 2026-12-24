@@ -26,8 +26,13 @@ class MatchDayEventController extends Controller
         // Wednesdays and Sundays open their match day ahead of kickoff.
         MatchDaySchedule::ensure();
 
+        $hiddenIds = config('app.hidden_match_day_event_ids', []);
+
         return MatchDayEventResource::collection(
-            MatchDayEvent::query()->orderBy('created_at')->get()
+            MatchDayEvent::query()
+                ->when($hiddenIds !== [], fn ($query) => $query->whereNotIn('id', $hiddenIds))
+                ->orderBy('created_at')
+                ->get()
         );
     }
 
